@@ -9,7 +9,7 @@
   <script src="fruit/game.js"></script>
 </head>
 <body>
-<canvas id="game" width="1280" height="480"></canvas>
+<canvas id="game" width="854" height="480"></canvas>
 <pre id="result">Running</pre>
 <script>
   window.results = null;
@@ -40,6 +40,8 @@
       if (run === 0) {
         const fruit = find(scene, ["apple", "banana", "cherry", "pineapple", "strawberry"]);
         check(!!fruit, "fruit spawned");
+        check(fruit.displayHeight >= (fruit.texture.key === "banana" ? 35 : 68),
+          "fruit is larger at 854x480");
         fruit.setPosition(600, 250);
         fruit.body.reset(600, 250);
         const bounds = fruit.getBounds();

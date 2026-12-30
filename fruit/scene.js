@@ -114,11 +114,12 @@ class MainScene extends Phaser.Scene {
         const unit = Math.min(this.game.config.width, this.game.config.height);
         this.scaleFruit = unit * 0.00035;
 
-        this.scaleAnana = unit * 0.00035;
-        this.scaleApple = unit * 0.00035;
-        this.scaleBanana = unit * 0.00018;
-        this.scaleCherry = unit * 0.00035;
-        this.scaleStrawberry = unit * 0.00035;
+        const fruitUnit = unit * 1.4;
+        this.scaleAnana = fruitUnit * 0.00035;
+        this.scaleApple = fruitUnit * 0.00035;
+        this.scaleBanana = fruitUnit * 0.00018;
+        this.scaleCherry = fruitUnit * 0.00035;
+        this.scaleStrawberry = fruitUnit * 0.00035;
 
         scoreText = this.add.text(this.game.config.width * 0.08, this.game.config.height * 0.05, '', {
             font: `bold ${Math.max(14, unit * 0.06)}px sans-serif`,
