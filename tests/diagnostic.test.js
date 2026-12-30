@@ -1,5 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const vm = require("node:vm");
 const { runTest, formatReport } = require("../diagnostic/diagnostic.js");
 
 function fixture() {
@@ -56,3 +58,42 @@ test("a cancelled report is not presented as a completed test", () => {
   const report = [{ name: "Test", result: "SKIP", detail: "Cancelled before completion." }];
   assert.match(formatReport("8", 854, 480, report), /RESULT: Test cancelled; checks incomplete/);
 });
+
+for (const tagName of ["TEXTAREA", "PRE"]) {
+  test(`shows and copies a report with a ${tagName} report element`, async () => {
+    const elements = {};
+    for (const name of ["preview", "status", "question", "report", "start", "cancel", "close", "copy", "download"]) {
+      elements[name] = {
+        tagName: name === "report" ? tagName : "DIV",
+        addEventListener(event, callback) { this[event] = callback; }
+      };
+    }
+    const container = { querySelector: (selector) => elements[selector.replace(".diagnostic-", "")] };
+    let open, requested, copied;
+    const $ = () => ({
+      appendTo() { return this; },
+      on(event, callback) { open = callback; },
+      tooltip() {}
+    });
+    $.get = async (url) => { requested = url; return ""; };
+    const context = {
+      $, apps: [], addTab: () => 1, closeTab() {},
+      document: { querySelector: () => container },
+      Dumpling: class { async init() { return null; } },
+      navigator: { clipboard: { async writeText(text) { copied = text; } } },
+      AbortController, console: { error() {} }, setTimeout
+    };
+    context.window = context;
+    vm.runInNewContext(fs.readFileSync(require.resolve("../diagnostic/diagnostic.js"), "utf8"), context);
+    context.apps[0]({ model: "8", resX: 1920, resY: 480 });
+    open();
+    await new Promise(setImmediate);
+    elements.start.click();
+    await new Promise(setImmediate);
+    await elements.copy.click();
+    const displayed = tagName === "TEXTAREA" ? elements.report.value : elements.report.textContent;
+    assert.match(displayed, /\[FAIL\] Test: Could not initialize the panel/);
+    assert.equal(displayed, copied);
+    assert.equal(requested, "diagnostic/panel.html?v=2");
+  });
+}

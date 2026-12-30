@@ -199,7 +199,7 @@
     const tab = addTab(`Model ${bp.model} Panel test`);
     const container = document.querySelector(`.tab-content #tab${tab}`);
     try {
-      container.innerHTML = await $.get("diagnostic/panel.html");
+      container.innerHTML = await $.get("diagnostic/panel.html?v=2");
       const get = (selector) => container.querySelector(selector);
       const canvas = get(".diagnostic-preview");
       canvas.width = bp.resX;
@@ -225,7 +225,8 @@
 
       function showReport() {
         reportText = PanelDiagnostic.formatReport(bp.model, bp.resX, bp.resY, report);
-        display.value = reportText;
+        if (display.tagName === "TEXTAREA") display.value = reportText;
+        else display.textContent = reportText;
         copy.disabled = download.disabled = report.length === 0;
       }
 
