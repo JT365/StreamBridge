@@ -78,11 +78,12 @@ for (const tagName of ["TEXTAREA", "PRE"]) {
     $.get = async (url) => { requested = url; return ""; };
     const context = {
       $, apps: [], addTab: () => 1, closeTab() {},
-      document: { querySelector: () => container },
-      Dumpling: class { async init() { return null; } },
+      document: { querySelector: () => container, createElement: () => ({ getContext: () => null }) },
       navigator: { clipboard: { async writeText(text) { copied = text; } } },
       AbortController, console: { error() {} }, setTimeout
     };
+    elements.stream.value = "Write-through";
+    elements.preview.getContext = () => null;
     context.window = context;
     vm.runInNewContext(fs.readFileSync(require.resolve("../diagnostic/diagnostic.js"), "utf8"), context);
     context.apps[0]({ model: "8", resX: 1920, resY: 480 });
@@ -92,39 +93,57 @@ for (const tagName of ["TEXTAREA", "PRE"]) {
     await new Promise(setImmediate);
     await elements.copy.click();
     const displayed = tagName === "TEXTAREA" ? elements.report.value : elements.report.textContent;
-    assert.match(displayed, /\[FAIL\] Test: Could not initialize the panel/);
+    assert.match(displayed, /\[FAIL\] Test: Canvas 2D is unavailable/);
     assert.equal(displayed, copied);
     assert.equal(requested, "diagnostic/panel.html?v=3");
   });
 }
 
-for (const [streamType, tag] of [["Write-through", "image/x-raw, format=BGR16"], ["RGB565", "video/x-raw, format=RGB16"]]) {
-  test(`${streamType} selects its PanelLink tag and is reported`, async () => {
+for (const [streamType, model, tag, dimensions, rotated, failure] of [
+  ["Write-through", "8", "image/x-raw, format=BGR16", [2, 4], true, "frame"],
+  ["Write-through", "5", "image/x-raw, format=BGR16", [4, 2], false, "frame"],
+  ["RGB565", "8", "video/x-raw, format=RGB16", [4, 2], false, "frame"],
+  ["Write-through", "8", "image/x-raw, format=BGR16", [2, 4], true, "tag"],
+  ["Write-through", "unknown", null, null, false, "unknown"]
+]) {
+  test(`${streamType} model ${model} handles ${failure} failure`, async () => {
     const elements = {};
     for (const name of ["preview", "status", "question", "report", "stream", "start", "cancel", "close", "copy", "download"]) {
       elements[name] = { addEventListener(event, callback) { this[event] = callback; } };
     }
     elements.report.tagName = "TEXTAREA";
     elements.stream.value = streamType;
-    elements.preview.getContext = () => ({});
+    const rotations = [];
+    const pixels = new Uint8ClampedArray(4 * 4 * 2);
+    pixels.set([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255]);
+    const ctx = {
+      save() {}, restore() {}, translate() {}, drawImage() {},
+      rotate(angle) { rotations.push(angle); },
+      getImageData() { return { data: pixels }; }
+    };
+    elements.preview.getContext = () => ctx;
     const container = { querySelector: (selector) => elements[selector.replace(".diagnostic-", "")] };
     let open;
-    const tags = [];
+    const tags = [], commands = [], frames = [];
     const $ = () => ({ appendTo() { return this; }, on(event, callback) { open = callback; }, tooltip() {} });
     $.get = async () => "";
     const bp = {
-      model: "8", resX: 4, resY: 2,
-      async sendPLHead({ fmtStr }) { tags.push(fmtStr); throw new Error("stop after tag"); }
+      model, resX: 4, resY: 2,
+      async sendSLHead(command) { commands.push(command); },
+      async sendPLHead({ fmtStr }) {
+        tags.push(fmtStr);
+        if (failure === "tag") throw new Error("USB disconnected");
+      },
+      async sendMediaData(data, ...size) {
+        frames.push({ pixels: Array.from(new Uint16Array(data)), size });
+        throw new Error("USB disconnected");
+      }
     };
     const context = {
       $, apps: [], addTab: () => 1, closeTab() {},
-      document: { querySelector: () => container, createElement: () => ({}) },
-      // Write-through announces its tag inside Dumpling.init().
-      Dumpling: class {
-        async init() {
-          await bp.sendPLHead({ fmtStr: "image/x-raw, format=BGR16" });
-        }
-      },
+      document: { querySelector: () => container, createElement: () => ({ getContext: () => ctx }) },
+      DiagnosticCards: { card() {}, rulerLayout() {} },
+      Dumpling: class { constructor() { throw new Error("Unexpected Dumpling dependency"); } },
       AbortController, console: { error() {} }, setTimeout
     };
     context.window = context;
@@ -136,7 +155,27 @@ for (const [streamType, tag] of [["Write-through", "image/x-raw, format=BGR16"],
     assert.equal(elements.stream.disabled, true);
     await new Promise(setImmediate);
     assert.equal(elements.stream.disabled, false);
-    assert.ok(tags[0].startsWith(tag));
+    if (failure !== "unknown") {
+      assert.equal(tags[0], `${tag}, width=${dimensions[0]}, height=${dimensions[1]}, framerate=0/1`);
+    } else {
+      assert.equal(tags.length, 0);
+    }
+    if (failure === "frame") {
+      assert.deepEqual(frames[0].pixels.slice(0, 3), [0xf800, 0x07e0, 0x001f]);
+      assert.deepEqual(frames[0].size, streamType === "Write-through" ? dimensions : []);
+    } else {
+      assert.equal(frames.length, 0);
+    }
+    assert.equal(rotations.length, failure === "frame" && rotated ? 1 : 0);
+    if (failure === "frame" && rotated) assert.equal(rotations[0], -Math.PI / 2);
+    const expectedCommands = failure === "unknown" ? [] : streamType === "Write-through" ? [18, 2] : [2];
+    assert.deepEqual(commands.map((command) => command.cmdType), expectedCommands);
+    if (streamType === "Write-through" && failure !== "unknown") {
+      const settings = new DataView(commands[0].ab);
+      assert.equal(settings.getUint32(20, true), 0x80001);
+      assert.equal(settings.getUint32(24, true), 9);
+    }
     assert.ok(elements.report.value.includes(`Stream type: ${streamType}\n`));
+    assert.match(elements.report.value, failure === "unknown" ? /Unknown Write-through orientation/ : /USB disconnected/);
   });
 }

@@ -121,108 +121,78 @@
     const portrait = document.createElement("canvas");
     portrait.width = bp.resY;
     portrait.height = bp.resX;
+    if (!ctx || !portrait.getContext("2d")) throw new Error("Canvas 2D is unavailable.");
     return { ctx, portrait };
   }
 
-  // Same PanelLink video tag and native orientation as the clock wall.
-  async function createRgb565Transport(bp, canvas) {
-    const converter = new Dumpling(bp);
-    const { ctx, portrait } = createSurfaces(bp, canvas);
-    await bp.sendPLHead({
-      cmdType: 5,
-      fmtStr: `video/x-raw, format=RGB16, width=${bp.resX}, height=${bp.resY}, framerate=0/1`
-    });
-    return {
-      rulerMarks(edge) {
-        return DiagnosticCards.rulerLayout(bp.resX, bp.resY, edge).marks;
-      },
-      async show(type, detail) {
-        drawTestImage(bp, ctx, portrait, type, detail);
-        converter._fastConvertTo565(ctx.getImageData(0, 0, bp.resX, bp.resY).data, bp.resX, bp.resY);
-        await sendFrame(bp, converter.buffer.buffer);
-      },
-      async close() {
-        await converter.destroy();
-      }
-    };
-  }
+  const writeThroughRotations = {
+    "2": 0, "2W": 0, "3": 90, "4": 90, "5": 0, "5C": 0,
+    "5S": 90, "6": 90, "7": 0, "8": 90, "Y": 90, "X": 90,
+    "Z": 90, "11": 90, "Default": 0
+  };
 
-  async function createWriteThroughTransport(bp, canvas) {
-    const dmp = new Dumpling(bp);
-    const output = await dmp.init();
-    if (!output) throw new Error("Could not initialize the panel.");
-    const gl = output.getContext("webgl2", { preserveDrawingBuffer: true }) ||
-      output.getContext("webgl", { preserveDrawingBuffer: true });
-    if (!gl) {
-      await dmp.destroy();
-      throw new Error("WebGL is unavailable.");
+  async function createTransport(bp, canvas, streamType) {
+    const writeThrough = streamType === "Write-through";
+    if (!writeThrough && streamType !== "RGB565") throw new Error(`Unknown stream type: ${streamType}`);
+    if (writeThrough && !Object.prototype.hasOwnProperty.call(writeThroughRotations, bp.model)) {
+      throw new Error(`Unknown Write-through orientation for panel model ${bp.model}.`);
     }
-    let texture;
+    const { ctx, portrait } = createSurfaces(bp, canvas);
+    const rotated = writeThrough && writeThroughRotations[bp.model] === 90;
+    const width = rotated ? bp.resY : bp.resX;
+    const height = rotated ? bp.resX : bp.resY;
+    let outputCtx = ctx;
+    if (rotated) {
+      const output = document.createElement("canvas");
+      output.width = width;
+      output.height = height;
+      outputCtx = output.getContext("2d", { willReadFrequently: true });
+      if (!outputCtx) throw new Error("Canvas 2D is unavailable.");
+    }
+    const buffer = new Uint16Array(width * height);
     try {
-      dmp.initWebGL(gl, bp.resX, bp.resY);
-      texture = gl.createTexture();
-      if (!texture) throw new Error("Could not create the display texture.");
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      if (writeThrough) {
+        const settings = new ArrayBuffer(28);
+        const view = new DataView(settings);
+        view.setUint32(20, 0x80001, true);
+        view.setUint32(24, 0x09, true);
+        await bp.sendSLHead({ cmdType: 18, cmdLength: 28, ab: settings });
+      }
+      await bp.sendPLHead({
+        cmdType: 5,
+        fmtStr: `${writeThrough ? "image/x-raw, format=BGR16" : "video/x-raw, format=RGB16"}, width=${width}, height=${height}, framerate=0/1`
+      });
     } catch (error) {
       try {
-        await dmp.destroy();
+        await bp.sendSLHead({ cmdType: 2 });
       } catch (cleanupError) {
         console.error("Could not release panel after initialization error:", cleanupError);
       }
       throw error;
     }
-    const { ctx, portrait } = createSurfaces(bp, canvas);
-
     return {
       rulerMarks(edge) {
         return DiagnosticCards.rulerLayout(bp.resX, bp.resY, edge).marks;
       },
       async show(type, detail) {
         drawTestImage(bp, ctx, portrait, type, detail);
-
-        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.viewport(0, 0, bp.resX, bp.resY);
-        gl.useProgram(dmp.program);
-        gl.uniform1i(dmp.locs.uAngle, 0);
-        gl.bindBuffer(gl.ARRAY_BUFFER, dmp.vbo.posBuf);
-        gl.enableVertexAttribArray(dmp.locs.position);
-        gl.vertexAttribPointer(dmp.locs.position, 2, gl.FLOAT, false, 0, 0);
-        gl.bindBuffer(gl.ARRAY_BUFFER, dmp.vbo.texBuf);
-        gl.enableVertexAttribArray(dmp.locs.texCoord);
-        gl.vertexAttribPointer(dmp.locs.texCoord, 2, gl.FLOAT, false, 0, 0);
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, texture);
-        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
-        gl.uniform1i(dmp.locs.uSampler, 0);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-
-        const rotated = dmp.currentRotation === 90 || dmp.currentRotation === 270;
         if (rotated) {
-          gl.bindTexture(gl.TEXTURE_2D, dmp.srcTexture);
-          gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, bp.resX, bp.resY);
-          gl.uniform1i(dmp.locs.uAngle, dmp.currentRotation);
-          gl.bindTexture(gl.TEXTURE_2D, dmp.srcTexture);
-          gl.bindFramebuffer(gl.FRAMEBUFFER, dmp.rotFbo);
-          gl.viewport(0, 0, dmp.outW, dmp.outH);
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          // Match the Write-through panel's framebuffer orientation.
+          outputCtx.save();
+          outputCtx.translate(0, height);
+          outputCtx.rotate(-Math.PI / 2);
+          outputCtx.drawImage(canvas, 0, 0);
+          outputCtx.restore();
         }
-        gl.readPixels(0, 0, dmp.outW, dmp.outH, gl.RGBA, gl.UNSIGNED_BYTE, dmp.pixelBuffer);
-        dmp._convertTo565Flip(dmp.pixelBuffer, dmp.outW, dmp.outH);
-        await sendFrame(bp, dmp.buffer.buffer, dmp.outW, dmp.outH);
+        const pixels = outputCtx.getImageData(0, 0, width, height).data;
+        for (let i = 0, p = 0; i < buffer.length; i++, p += 4) {
+          buffer[i] = ((pixels[p] >> 3) << 11) | ((pixels[p + 1] >> 2) << 5) | (pixels[p + 2] >> 3);
+        }
+        if (writeThrough) await sendFrame(bp, buffer.buffer, width, height);
+        else await sendFrame(bp, buffer.buffer);
       },
       async close() {
-        gl.deleteTexture(texture);
-        gl.deleteTexture(dmp.srcTexture);
-        gl.deleteTexture(dmp.rotTexture);
-        gl.deleteFramebuffer(dmp.rotFbo);
-        gl.deleteBuffer(dmp.vbo.posBuf);
-        gl.deleteBuffer(dmp.vbo.texBuf);
-        gl.deleteProgram(dmp.program);
-        await dmp.destroy();
+        await bp.sendSLHead({ cmdType: 2 });
       }
     };
   }
@@ -334,8 +304,7 @@
         operation = (async () => {
           let transport;
           try {
-            const createTransport = streamType === "RGB565" ? createRgb565Transport : createWriteThroughTransport;
-            transport = await createTransport(bp, canvas);
+            transport = await createTransport(bp, canvas, streamType);
             status.textContent = "Watch the panel and answer the questions.";
             await PanelDiagnostic.runTest(transport, ask, controller.signal, (steps) => {
               report = steps.slice();
