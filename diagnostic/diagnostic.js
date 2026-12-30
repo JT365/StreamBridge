@@ -225,7 +225,7 @@
 
       function showReport() {
         reportText = PanelDiagnostic.formatReport(bp.model, bp.resX, bp.resY, report);
-        display.textContent = reportText;
+        display.value = reportText;
         copy.disabled = download.disabled = report.length === 0;
       }
 

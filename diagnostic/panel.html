@@ -12,5 +12,10 @@
     <button class="diagnostic-download btn btn-secondary" type="button" disabled>Download report</button>
     <button class="diagnostic-close btn btn-secondary" type="button">Close</button>
   </div>
-  <pre class="diagnostic-report" style="white-space: pre-wrap;" aria-live="polite"></pre>
+  <label style="display: block; font-weight: bold; margin-top: 16px;">
+    Test report
+    <textarea class="diagnostic-report" rows="12" readonly
+      placeholder="The report will appear here. You can select and copy its text, or use the buttons above."
+      style="display: block; width: 100%; margin-top: 6px; padding: 10px; border: 1px solid #6c757d; border-radius: 4px; background: #fff; color: #212529; font-family: monospace; resize: vertical;"></textarea>
+  </label>
 </section>
