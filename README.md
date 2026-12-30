@@ -12,3 +12,9 @@ Opera/CHROME/EDGE
 
 ## Web visit
 https://jt365.github.io/StreamBridge
+
+## Fruit slice (experimental)
+Connect a BeadaPanel and open Fruit slice. Press Start / Restart, then swipe on
+the panel to slice fruit. Each fruit scores a point; missing three fruit or
+slicing a bomb ends the game. Stop ends the transfer; Close releases the panel.
+The existing Dumpling touch input is enabled for models 5S and 8.
