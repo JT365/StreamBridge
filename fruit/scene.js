@@ -114,7 +114,7 @@ class MainScene extends Phaser.Scene {
         const unit = Math.min(this.game.config.width, this.game.config.height);
         this.scaleFruit = unit * 0.00035;
 
-        const fruitUnit = unit * 1.4;
+        const fruitUnit = unit * 1.96;
         this.scaleAnana = fruitUnit * 0.00035;
         this.scaleApple = fruitUnit * 0.00035;
         this.scaleBanana = fruitUnit * 0.00018;

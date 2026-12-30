@@ -40,7 +40,7 @@
       if (run === 0) {
         const fruit = find(scene, ["apple", "banana", "cherry", "pineapple", "strawberry"]);
         check(!!fruit, "fruit spawned");
-        check(fruit.displayHeight >= (fruit.texture.key === "banana" ? 35 : 68),
+        check(fruit.displayHeight >= (fruit.texture.key === "banana" ? 49 : 95),
           "fruit is larger at 854x480");
         fruit.setPosition(600, 250);
         fruit.body.reset(600, 250);
