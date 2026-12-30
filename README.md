@@ -12,3 +12,20 @@ Opera/CHROME/EDGE
 
 ## Web visit
 https://jt365.github.io/StreamBridge
+
+## Panel test (experimental)
+Connect a BeadaPanel, close other panel applications, and choose **Panel test**
+in the app bar. Follow the questions while watching the panel. The test shows
+orientation and colour cards and edge rulers, measures up to eight full-frame
+USB writes (stopping after at least two if their combined time reaches 20
+seconds), and offers a copyable or downloadable report.
+The speed includes drawing and conversion; it is not end-to-end display
+latency. Stop or close other StreamBridge panel tabs first: this test does not
+take exclusive ownership of the panel.
+
+The browser version explicitly skips system and sensor checks, native driver
+and video checks, physical brightness control, and reconnect. It does not send
+reports automatically. The cards and workflow are adapted from
+[Libre Panel](https://github.com/syntensa/libre-panel) by Libre Panel
+contributors, revision `ba5ed96cf3776803f1e4e6d7a606c75305a470c9`,
+GPL-3.0; this is a modified browser implementation, not a byte-identical port.
