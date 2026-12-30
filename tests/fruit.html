@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <base href="../">
+  <title>Fruit game tests</title>
+  <script src="fruit/vendor/phaser.min.js"></script>
+  <script src="fruit/scene.js"></script>
+  <script src="fruit/game.js"></script>
+</head>
+<body>
+<canvas id="game" width="1280" height="480"></canvas>
+<pre id="result">Running</pre>
+<script>
+  window.results = null;
+  const checks = [];
+  function check(condition, name) {
+    checks.push({ name, passed: !!condition });
+    if (!condition) throw new Error(name);
+  }
+  function text(scene) {
+    return scene.children.list.filter(item => typeof item.text === "string").map(item => item.text);
+  }
+  function find(scene, keys) {
+    return scene.children.list.find(item => item.body && keys.includes(item.texture?.key));
+  }
+  function swipe(scene, item) {
+    item.setPosition(600, 250);
+    item.body.reset(600, 250);
+    const b = item.getBounds();
+    scene.touch(b.left - 20, b.centerY, true);
+    scene.touch(b.right + 20, b.centerY, true);
+    scene.touch(0, 0, false);
+  }
+  let game;
+  let run = 0;
+  function ready(scene) {
+    try {
+      scene.physics.pause();
+      if (run === 0) {
+        const fruit = find(scene, ["apple", "banana", "cherry", "pineapple", "strawberry"]);
+        check(!!fruit, "fruit spawned");
+        fruit.setPosition(600, 250);
+        fruit.body.reset(600, 250);
+        const bounds = fruit.getBounds();
+        scene.touch(bounds.left - 20, bounds.centerY, true);
+        scene.touch(0, 0, false);
+        scene.touch(bounds.right + 20, bounds.centerY, true);
+        scene.touch(0, 0, false);
+        check(fruit.active && text(scene).includes("Score : 0"), "separate touches do not create a swipe");
+        swipe(scene, fruit);
+        check(!fruit.active && text(scene).includes("Score : 1"), "swipe scores once");
+        scene.createBomb();
+        const bomb = find(scene, ["bomb"]);
+        swipe(scene, bomb);
+        check(scene.isOver && text(scene).some(s => s.startsWith("Game Over")), "bomb ends game");
+        run++;
+        game.scene.start("MainScene");
+      } else {
+        check(!scene.isOver && text(scene).includes("Score : 0"), "restart resets score and game state");
+        for (let i = 0; i < 3; i++) {
+          scene.createFruit();
+          const fruit = find(scene, ["apple", "banana", "cherry", "pineapple", "strawberry"]);
+          fruit.setPosition(600, 600);
+          fruit.body.reset(600, 600);
+          scene.update();
+        }
+        check(scene.isOver, "three missed fruits end the game");
+        window.results = checks;
+        document.getElementById("result").textContent = JSON.stringify(checks);
+        game.destroy(true);
+      }
+    } catch (error) {
+      window.results = { checks, error: error.message };
+      document.getElementById("result").textContent = JSON.stringify(window.results);
+      game.destroy(true);
+    }
+  }
+  game = createFruitGame(document.getElementById("game"), ready, error => {
+    window.results = { checks, error: error.message };
+  });
+</script>
+</body>
+</html>

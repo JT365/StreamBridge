@@ -17,4 +17,10 @@ https://jt365.github.io/StreamBridge
 Connect a BeadaPanel and open Fruit slice. Press Start / Restart, then swipe on
 the panel to slice fruit. Each fruit scores a point; missing three fruit or
 slicing a bomb ends the game. Stop ends the transfer; Close releases the panel.
-The existing Dumpling touch input is enabled for models 5S and 8.
+The existing Dumpling touch input is enabled for models 5S and 8. This game
+uses WebGL and needs a browser with WebGL enabled.
+
+The game is adapted from [fruit_ninja_phaser3](https://github.com/DylanCOSTACODER/fruit_ninja_phaser3)
+at commit `172ed9caf44bd382e72e020613636c641cb0cf85` (MIT; see
+`fruit/UPSTREAM-LICENSE.txt`). Phaser 3.55.2 is included under its MIT license
+in `fruit/vendor/LICENSE.txt`.
