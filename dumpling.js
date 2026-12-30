@@ -63,6 +63,7 @@ class Dumpling {
         this.onTouchEvent = null; 
         this.sending = false;
         this.pendingFrame = null;
+        this.rotatedSend = null;
     }
 
     _createProgram(vs, fs) {
@@ -253,6 +254,11 @@ async _trySend() {
         return;
     }
 
+    if (this.rotatedSend) {
+        this.renderTimer = setTimeout(() => this._renderLoop(), 30);
+        return;
+    }
+
     // 非 0°：走 GPU 旋转路径
     const srcW = this.bp.resX;
     const srcH = this.bp.resY;
@@ -291,7 +297,10 @@ async _trySend() {
 
     // 4. CPU 转 RGB565 + 发送（注意：用 outW/outH）
     this._convertTo565Flip(this.pixelBuffer, outW, outH);
-    this.bp.sendMediaData(this.buffer.buffer, outW, outH);
+    this.rotatedSend = Promise.resolve()
+        .then(() => this.bp.sendMediaData(this.buffer.buffer, outW, outH))
+        .catch(error => console.error("Dumpling: frame send failed:", error))
+        .finally(() => { this.rotatedSend = null; });
 
     this.renderTimer = setTimeout(() => this._renderLoop(), 30);
 }
@@ -374,9 +383,10 @@ async _touchLoop(signal) {
         }
     }
 
-    stop() {
+    async stop() {
         // 1. 逻辑关停：阻止下一次循环开始
         this.isActive = false;
+        clearTimeout(this.renderTimer);
 
         // 2. 物理关停：强行掐断正在阻塞的 receiveER
         if (this.touchController) {
@@ -384,6 +394,7 @@ async _touchLoop(signal) {
             this.touchController = null;
         }
 
+        if (this.rotatedSend) await this.rotatedSend;
         this.gl.deleteBuffer(this.vbo.posBuf)
     }
 
