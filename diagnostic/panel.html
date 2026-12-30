@@ -5,6 +5,15 @@
   <canvas class="diagnostic-preview" style="width: 100%; max-width: 854px; background: black;"></canvas>
   <p class="diagnostic-status" role="status">Ready to test.</p>
   <div class="diagnostic-question"></div>
+  <div style="margin-top: 12px;">
+    <label>
+      Stream type
+      <select class="diagnostic-stream form-select" style="display: inline-block; width: auto; margin-left: 8px;">
+        <option value="Write-through">Write-through</option>
+        <option value="RGB565">RGB565</option>
+      </select>
+    </label>
+  </div>
   <div style="display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0;">
     <button class="diagnostic-start btn btn-primary" type="button">Start test</button>
     <button class="diagnostic-cancel btn btn-secondary" type="button" disabled hidden>Cancel</button>

@@ -14,10 +14,11 @@
       skipped ? "No problems found, but some checks were skipped" : "All checks passed";
   }
 
-  function formatReport(model, width, height, report) {
+  function formatReport(model, width, height, report, streamType) {
     return [
       "StreamBridge panel test",
       `Panel: ${model} (${width} x ${height})`,
+      `Stream type: ${streamType}`,
       "",
       ...report.map((step) => `[${step.result}] ${step.name}: ${step.detail}`),
       "",
@@ -91,7 +92,62 @@
   if (typeof window === "undefined") return;
   let opened = false;
 
-  async function createTransport(bp, canvas) {
+  function drawTestImage(bp, ctx, portrait, type, detail) {
+    if (type === "ruler") DiagnosticCards.ruler(ctx, bp.resX, bp.resY);
+    else if (type === "card" && detail === "portrait") {
+      DiagnosticCards.card(portrait.getContext("2d"), portrait.width, portrait.height,
+        `${bp.model} - portrait`);
+      ctx.save();
+      ctx.translate(bp.resX, 0);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(portrait, 0, 0);
+      ctx.restore();
+    } else {
+      DiagnosticCards.card(ctx, bp.resX, bp.resY,
+        type === "speed" ? `Speed test - frame ${detail}` :
+          type === "finished" ? "Test finished" : `${bp.model} - landscape`);
+    }
+  }
+
+  async function sendFrame(bp, ...frame) {
+    const result = await bp.sendMediaData(...frame);
+    if (result && result.status && result.status !== "ok") {
+      throw new Error(`USB write failed: ${result.status}`);
+    }
+  }
+
+  function createSurfaces(bp, canvas) {
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const portrait = document.createElement("canvas");
+    portrait.width = bp.resY;
+    portrait.height = bp.resX;
+    return { ctx, portrait };
+  }
+
+  // Same PanelLink video tag and native orientation as the clock wall.
+  async function createRgb565Transport(bp, canvas) {
+    const converter = new Dumpling(bp);
+    const { ctx, portrait } = createSurfaces(bp, canvas);
+    await bp.sendPLHead({
+      cmdType: 5,
+      fmtStr: `video/x-raw, format=RGB16, width=${bp.resX}, height=${bp.resY}, framerate=0/1`
+    });
+    return {
+      rulerMarks(edge) {
+        return DiagnosticCards.rulerLayout(bp.resX, bp.resY, edge).marks;
+      },
+      async show(type, detail) {
+        drawTestImage(bp, ctx, portrait, type, detail);
+        converter._fastConvertTo565(ctx.getImageData(0, 0, bp.resX, bp.resY).data, bp.resX, bp.resY);
+        await sendFrame(bp, converter.buffer.buffer);
+      },
+      async close() {
+        await converter.destroy();
+      }
+    };
+  }
+
+  async function createWriteThroughTransport(bp, canvas) {
     const dmp = new Dumpling(bp);
     const output = await dmp.init();
     if (!output) throw new Error("Could not initialize the panel.");
@@ -118,30 +174,14 @@
       }
       throw error;
     }
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    const portrait = document.createElement("canvas");
-    portrait.width = bp.resY;
-    portrait.height = bp.resX;
+    const { ctx, portrait } = createSurfaces(bp, canvas);
 
     return {
       rulerMarks(edge) {
         return DiagnosticCards.rulerLayout(bp.resX, bp.resY, edge).marks;
       },
       async show(type, detail) {
-        if (type === "ruler") DiagnosticCards.ruler(ctx, bp.resX, bp.resY);
-        else if (type === "card" && detail === "portrait") {
-          DiagnosticCards.card(portrait.getContext("2d"), portrait.width, portrait.height,
-            `${bp.model} - portrait`);
-          ctx.save();
-          ctx.translate(bp.resX, 0);
-          ctx.rotate(Math.PI / 2);
-          ctx.drawImage(portrait, 0, 0);
-          ctx.restore();
-        } else {
-          DiagnosticCards.card(ctx, bp.resX, bp.resY,
-            type === "speed" ? `Speed test - frame ${detail}` :
-              type === "finished" ? "Test finished" : `${bp.model} - landscape`);
-        }
+        drawTestImage(bp, ctx, portrait, type, detail);
 
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, bp.resX, bp.resY);
@@ -172,10 +212,7 @@
         }
         gl.readPixels(0, 0, dmp.outW, dmp.outH, gl.RGBA, gl.UNSIGNED_BYTE, dmp.pixelBuffer);
         dmp._convertTo565Flip(dmp.pixelBuffer, dmp.outW, dmp.outH);
-        const result = await bp.sendMediaData(dmp.buffer.buffer, dmp.outW, dmp.outH);
-        if (result && result.status && result.status !== "ok") {
-          throw new Error(`USB write failed: ${result.status}`);
-        }
+        await sendFrame(bp, dmp.buffer.buffer, dmp.outW, dmp.outH);
       },
       async close() {
         gl.deleteTexture(texture);
@@ -199,7 +236,7 @@
     const tab = addTab(`Model ${bp.model} Panel test`);
     const container = document.querySelector(`.tab-content #tab${tab}`);
     try {
-      container.innerHTML = await $.get("diagnostic/panel.html?v=2");
+      container.innerHTML = await $.get("diagnostic/panel.html?v=3");
       const get = (selector) => container.querySelector(selector);
       const canvas = get(".diagnostic-preview");
       canvas.width = bp.resX;
@@ -207,6 +244,7 @@
       const status = get(".diagnostic-status");
       const question = get(".diagnostic-question");
       const display = get(".diagnostic-report");
+      const stream = get(".diagnostic-stream");
       const start = get(".diagnostic-start");
       const cancel = get(".diagnostic-cancel");
       const close = get(".diagnostic-close");
@@ -216,15 +254,17 @@
       let operation = null;
       let report = [];
       let reportText = "";
+      let streamType = "";
       let closing = false;
 
       function setRunning(running) {
         start.hidden = copy.hidden = download.hidden = close.hidden = running;
         cancel.hidden = !running;
+        stream.disabled = running;
       }
 
       function showReport() {
-        reportText = PanelDiagnostic.formatReport(bp.model, bp.resX, bp.resY, report);
+        reportText = PanelDiagnostic.formatReport(bp.model, bp.resX, bp.resY, report, streamType);
         if (display.tagName === "TEXTAREA") display.value = reportText;
         else display.textContent = reportText;
         copy.disabled = download.disabled = report.length === 0;
@@ -288,11 +328,13 @@
         cancel.disabled = false;
         setRunning(true);
         report = [];
+        streamType = stream.value;
         showReport();
         status.textContent = "Starting test...";
         operation = (async () => {
           let transport;
           try {
+            const createTransport = streamType === "RGB565" ? createRgb565Transport : createWriteThroughTransport;
             transport = await createTransport(bp, canvas);
             status.textContent = "Watch the panel and answer the questions.";
             await PanelDiagnostic.runTest(transport, ask, controller.signal, (steps) => {

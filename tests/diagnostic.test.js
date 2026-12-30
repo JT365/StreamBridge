@@ -62,7 +62,7 @@ test("a cancelled report is not presented as a completed test", () => {
 for (const tagName of ["TEXTAREA", "PRE"]) {
   test(`shows and copies a report with a ${tagName} report element`, async () => {
     const elements = {};
-    for (const name of ["preview", "status", "question", "report", "start", "cancel", "close", "copy", "download"]) {
+    for (const name of ["preview", "status", "question", "report", "stream", "start", "cancel", "close", "copy", "download"]) {
       elements[name] = {
         tagName: name === "report" ? tagName : "DIV",
         addEventListener(event, callback) { this[event] = callback; }
@@ -94,6 +94,49 @@ for (const tagName of ["TEXTAREA", "PRE"]) {
     const displayed = tagName === "TEXTAREA" ? elements.report.value : elements.report.textContent;
     assert.match(displayed, /\[FAIL\] Test: Could not initialize the panel/);
     assert.equal(displayed, copied);
-    assert.equal(requested, "diagnostic/panel.html?v=2");
+    assert.equal(requested, "diagnostic/panel.html?v=3");
+  });
+}
+
+for (const [streamType, tag] of [["Write-through", "image/x-raw, format=BGR16"], ["RGB565", "video/x-raw, format=RGB16"]]) {
+  test(`${streamType} selects its PanelLink tag and is reported`, async () => {
+    const elements = {};
+    for (const name of ["preview", "status", "question", "report", "stream", "start", "cancel", "close", "copy", "download"]) {
+      elements[name] = { addEventListener(event, callback) { this[event] = callback; } };
+    }
+    elements.report.tagName = "TEXTAREA";
+    elements.stream.value = streamType;
+    elements.preview.getContext = () => ({});
+    const container = { querySelector: (selector) => elements[selector.replace(".diagnostic-", "")] };
+    let open;
+    const tags = [];
+    const $ = () => ({ appendTo() { return this; }, on(event, callback) { open = callback; }, tooltip() {} });
+    $.get = async () => "";
+    const bp = {
+      model: "8", resX: 4, resY: 2,
+      async sendPLHead({ fmtStr }) { tags.push(fmtStr); throw new Error("stop after tag"); }
+    };
+    const context = {
+      $, apps: [], addTab: () => 1, closeTab() {},
+      document: { querySelector: () => container, createElement: () => ({}) },
+      // Write-through announces its tag inside Dumpling.init().
+      Dumpling: class {
+        async init() {
+          await bp.sendPLHead({ fmtStr: "image/x-raw, format=BGR16" });
+        }
+      },
+      AbortController, console: { error() {} }, setTimeout
+    };
+    context.window = context;
+    vm.runInNewContext(fs.readFileSync(require.resolve("../diagnostic/diagnostic.js"), "utf8"), context);
+    context.apps[0](bp);
+    open();
+    await new Promise(setImmediate);
+    elements.start.click();
+    assert.equal(elements.stream.disabled, true);
+    await new Promise(setImmediate);
+    assert.equal(elements.stream.disabled, false);
+    assert.ok(tags[0].startsWith(tag));
+    assert.ok(elements.report.value.includes(`Stream type: ${streamType}\n`));
   });
 }
