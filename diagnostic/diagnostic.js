@@ -218,6 +218,11 @@
       let reportText = "";
       let closing = false;
 
+      function setRunning(running) {
+        start.hidden = copy.hidden = download.hidden = close.hidden = running;
+        cancel.hidden = !running;
+      }
+
       function showReport() {
         reportText = PanelDiagnostic.formatReport(bp.model, bp.resX, bp.resY, report);
         display.textContent = reportText;
@@ -280,6 +285,7 @@
         controller = new AbortController();
         start.disabled = true;
         cancel.disabled = false;
+        setRunning(true);
         report = [];
         showReport();
         status.textContent = "Starting test...";
@@ -313,6 +319,7 @@
             operation = null;
             start.disabled = closing;
             cancel.disabled = true;
+            setRunning(false);
           }
         })();
       });

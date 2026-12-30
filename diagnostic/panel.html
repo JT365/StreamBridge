@@ -1,3 +1,4 @@
+<style>.panel-diagnostic button[hidden] { display: none !important; }</style>
 <section class="panel-diagnostic" style="max-width: 900px; padding: 16px;">
   <h2>Panel test</h2>
   <p>Close other panel applications before starting. Watch the panel and answer the questions below.</p>
@@ -6,7 +7,7 @@
   <div class="diagnostic-question"></div>
   <div style="display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0;">
     <button class="diagnostic-start btn btn-primary" type="button">Start test</button>
-    <button class="diagnostic-cancel btn btn-secondary" type="button" disabled>Cancel</button>
+    <button class="diagnostic-cancel btn btn-secondary" type="button" disabled hidden>Cancel</button>
     <button class="diagnostic-copy btn btn-secondary" type="button" disabled>Copy report</button>
     <button class="diagnostic-download btn btn-secondary" type="button" disabled>Download report</button>
     <button class="diagnostic-close btn btn-secondary" type="button">Close</button>
