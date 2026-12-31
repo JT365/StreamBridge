@@ -14,10 +14,11 @@
       skipped ? "No problems found, but some checks were skipped" : "All checks passed";
   }
 
-  function formatReport(model, width, height, report, streamType) {
+  function formatReport(model, width, height, report, streamType, platform, firmware) {
     return [
       "StreamBridge panel test",
       `Panel: ${model} (${width} x ${height})`,
+      `Platform: ${platform || "unknown"}, firmware ${firmware || "unknown"}`,
       `Stream type: ${streamType}`,
       "",
       ...report.map((step) => `[${step.result}] ${step.name}: ${step.detail}`),
@@ -34,7 +35,7 @@
     };
     const send = async (type, detail) => {
       cancelled(signal);
-      await transport.show(type, detail, signal);
+      await transport.show(type, detail);
       cancelled(signal);
     };
     const question = async (type, text, options) => {
@@ -134,7 +135,8 @@
   async function createTransport(bp, canvas, streamType) {
     const writeThrough = streamType === "Write-through";
     const encoded = streamType === "image/png" || streamType === "image/jpeg";
-    if (!writeThrough && streamType !== "RGB565" && !encoded) throw new Error(`Unknown stream type: ${streamType}`);
+    const zlp = streamType === "RGB565 + ZLP";
+    if (!writeThrough && streamType !== "RGB565" && !zlp && !encoded) throw new Error(`Unknown stream type: ${streamType}`);
     if (writeThrough && !Object.prototype.hasOwnProperty.call(writeThroughRotations, bp.model)) {
       throw new Error(`Unknown Write-through orientation for panel model ${bp.model}.`);
     }
@@ -176,7 +178,7 @@
       rulerMarks(edge) {
         return DiagnosticCards.rulerLayout(bp.resX, bp.resY, edge).marks;
       },
-      async show(type, detail, signal) {
+      async show(type, detail) {
         drawTestImage(bp, ctx, portrait, type, detail);
         if (encoded) {
           const blob = await new Promise((resolve, reject) => {
@@ -204,11 +206,8 @@
         if (writeThrough) await sendFrame(bp, buffer.buffer, width, height);
         else {
           await sendFrame(bp, buffer.buffer);
-          // Some video pipelines display the preceding frame until another arrives.
-          if (type !== "speed") {
-            if (signal && signal.aborted) throw new DOMException("Test cancelled", "AbortError");
-            await sendFrame(bp, buffer.buffer);
-          }
+          // sendMediaData never adds a zero-length packet for an ArrayBuffer (no .length).
+          if (zlp) await bp.sendPLZero();
         }
       },
       async close() {
@@ -226,7 +225,7 @@
     const tab = addTab(`Model ${bp.model} Panel test`);
     const container = document.querySelector(`.tab-content #tab${tab}`);
     try {
-      container.innerHTML = await $.get("diagnostic/panel.html?v=4");
+      container.innerHTML = await $.get("diagnostic/panel.html?v=5");
       const get = (selector) => container.querySelector(selector);
       const canvas = get(".diagnostic-preview");
       canvas.width = bp.resX;
@@ -254,7 +253,7 @@
       }
 
       function showReport() {
-        reportText = PanelDiagnostic.formatReport(bp.model, bp.resX, bp.resY, report, streamType);
+        reportText = PanelDiagnostic.formatReport(bp.model, bp.resX, bp.resY, report, streamType, bp.platform, bp.fmver);
         if (display.tagName === "TEXTAREA") display.value = reportText;
         else display.textContent = reportText;
         copy.disabled = download.disabled = report.length === 0;

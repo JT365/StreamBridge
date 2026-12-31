@@ -48,25 +48,24 @@ test("cancellation during USB write prevents further questions and sends", async
   assert.equal(questions, 0);
 });
 
-test("RGB565 visual checks advance a simulated one-frame display buffer", async () => {
+for (const streamType of ["RGB565", "RGB565 + ZLP"]) test(`${streamType} sends each frame once with the expected terminator`, async () => {
   const elements = {};
   for (const name of ["preview", "status", "question", "report", "stream", "start", "cancel", "close", "copy", "download"]) {
     elements[name] = { addEventListener(event, callback) { this[event] = callback; } };
   }
-  let drawn = 0, pending = null, visible = null, open;
-  const frames = [], observed = [];
+  let drawn = 0, open;
+  const calls = [];
   const ctx = {
     save() {}, restore() {}, translate() {}, rotate() {}, drawImage() {},
     getImageData() { return { data: new Uint8ClampedArray([drawn * 8, 0, 0, 255]) }; }
   };
   elements.preview.getContext = () => ctx;
   elements.report.tagName = "TEXTAREA";
-  elements.stream.value = "RGB565";
+  elements.stream.value = streamType;
   elements.question.replaceChildren = () => {};
   elements.question.append = (...children) => {
     for (const element of children) {
       if (element.textContent === "Yes" || element.textContent === "Next") {
-        observed.push(visible);
         queueMicrotask(() => element.click());
       }
     }
@@ -97,13 +96,10 @@ test("RGB565 visual checks advance a simulated one-frame display buffer", async 
   };
   context.window = context;
   const bp = {
-    model: "8", resX: 1, resY: 1, async sendPLHead() {}, async sendSLHead() {},
-    async sendMediaData(data) {
-      const current = new Uint16Array(data)[0] >> 11;
-      frames.push(current);
-      visible = pending;
-      pending = current;
-    }
+    model: "8", resX: 1, resY: 1, platform: "Test platform", fmver: 7,
+    async sendPLHead() {}, async sendSLHead() {},
+    async sendMediaData(data) { calls.push(new Uint16Array(data)[0] >> 11); },
+    async sendPLZero() { calls.push("ZLP"); }
   };
   vm.runInNewContext(fs.readFileSync(require.resolve("../diagnostic/diagnostic.js"), "utf8"), context);
   context.apps[0](bp);
@@ -112,9 +108,9 @@ test("RGB565 visual checks advance a simulated one-frame display buffer", async 
   elements.start.click();
   await new Promise(setImmediate);
   assert.equal(elements.status.textContent, "Test finished.");
-  assert.deepEqual(observed, [1, 2, 3, 3, 3, 3]);
-  assert.deepEqual(frames, [1, 1, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5]);
-  assert.equal(visible, 5);
+  const frames = [1, 2, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5];
+  assert.deepEqual(calls, streamType === "RGB565" ? frames : frames.flatMap((frame) => [frame, "ZLP"]));
+  assert.match(elements.report.value, /Platform: Test platform, firmware 7\n/);
 });
 
 test("propagates USB failures instead of reporting success", async () => {
@@ -164,7 +160,7 @@ for (const tagName of ["TEXTAREA", "PRE"]) {
     const displayed = tagName === "TEXTAREA" ? elements.report.value : elements.report.textContent;
     assert.match(displayed, /\[FAIL\] Test: Canvas 2D is unavailable/);
     assert.equal(displayed, copied);
-    assert.equal(requested, "diagnostic/panel.html?v=4");
+    assert.equal(requested, "diagnostic/panel.html?v=5");
   });
 }
 
