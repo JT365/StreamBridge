@@ -25,9 +25,9 @@ depends on the browser and device. Follow the questions while watching the panel
 orientation and colour cards and edge rulers, measures up to eight full-frame
 USB writes (stopping after at least two if their combined time reaches 20
 seconds), and offers a copyable or downloadable report.
-**RGB565 + ZLP** is an experiment for a one-frame display lag seen with RGB565:
-it follows each frame with a USB zero-length packet. The report also records the
-panel's platform and firmware.
+**RGB565 + restart** is an experiment for a one-frame display lag seen with
+RGB565: it ends and restarts the stream before each new frame, which also affects
+its measured speed. The report also records the panel's platform and firmware.
 The speed includes drawing, conversion or encoding, and USB writes; it is not end-to-end display
 latency. Stop or close other StreamBridge panel tabs first: this test does not
 take exclusive ownership of the panel.

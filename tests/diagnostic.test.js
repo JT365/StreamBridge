@@ -48,7 +48,7 @@ test("cancellation during USB write prevents further questions and sends", async
   assert.equal(questions, 0);
 });
 
-for (const streamType of ["RGB565", "RGB565 + ZLP"]) test(`${streamType} sends each frame once with the expected terminator`, async () => {
+for (const streamType of ["RGB565", "RGB565 + restart"]) test(`${streamType} sends each frame once with the expected stream tags`, async () => {
   const elements = {};
   for (const name of ["preview", "status", "question", "report", "stream", "start", "cancel", "close", "copy", "download"]) {
     elements[name] = { addEventListener(event, callback) { this[event] = callback; } };
@@ -97,9 +97,8 @@ for (const streamType of ["RGB565", "RGB565 + ZLP"]) test(`${streamType} sends e
   context.window = context;
   const bp = {
     model: "8", resX: 1, resY: 1, platform: "Test platform", fmver: 7,
-    async sendPLHead() {}, async sendSLHead() {},
-    async sendMediaData(data) { calls.push(new Uint16Array(data)[0] >> 11); },
-    async sendPLZero() { calls.push("ZLP"); }
+    async sendPLHead({ cmdType }) { calls.push(`tag ${cmdType}`); }, async sendSLHead() {},
+    async sendMediaData(data) { calls.push(new Uint16Array(data)[0] >> 11); }
   };
   vm.runInNewContext(fs.readFileSync(require.resolve("../diagnostic/diagnostic.js"), "utf8"), context);
   context.apps[0](bp);
@@ -109,7 +108,8 @@ for (const streamType of ["RGB565", "RGB565 + ZLP"]) test(`${streamType} sends e
   await new Promise(setImmediate);
   assert.equal(elements.status.textContent, "Test finished.");
   const frames = [1, 2, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5];
-  assert.deepEqual(calls, streamType === "RGB565" ? frames : frames.flatMap((frame) => [frame, "ZLP"]));
+  assert.deepEqual(calls, ["tag 5", ...frames.flatMap((frame, i) =>
+    streamType === "RGB565" || i === 0 ? [frame] : ["tag 6", "tag 5", frame])]);
   assert.match(elements.report.value, /Platform: Test platform, firmware 7\n/);
 });
 
@@ -160,7 +160,7 @@ for (const tagName of ["TEXTAREA", "PRE"]) {
     const displayed = tagName === "TEXTAREA" ? elements.report.value : elements.report.textContent;
     assert.match(displayed, /\[FAIL\] Test: Canvas 2D is unavailable/);
     assert.equal(displayed, copied);
-    assert.equal(requested, "diagnostic/panel.html?v=5");
+    assert.equal(requested, "diagnostic/panel.html?v=6");
   });
 }
 

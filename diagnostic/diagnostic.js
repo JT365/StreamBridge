@@ -135,8 +135,8 @@
   async function createTransport(bp, canvas, streamType) {
     const writeThrough = streamType === "Write-through";
     const encoded = streamType === "image/png" || streamType === "image/jpeg";
-    const zlp = streamType === "RGB565 + ZLP";
-    if (!writeThrough && streamType !== "RGB565" && !zlp && !encoded) throw new Error(`Unknown stream type: ${streamType}`);
+    const restart = streamType === "RGB565 + restart";
+    if (!writeThrough && streamType !== "RGB565" && !restart && !encoded) throw new Error(`Unknown stream type: ${streamType}`);
     if (writeThrough && !Object.prototype.hasOwnProperty.call(writeThroughRotations, bp.model)) {
       throw new Error(`Unknown Write-through orientation for panel model ${bp.model}.`);
     }
@@ -153,6 +153,12 @@
       if (!outputCtx) throw new Error("Canvas 2D is unavailable.");
     }
     const buffer = encoded ? null : new Uint16Array(width * height);
+    const startTag = {
+      cmdType: 5,
+      fmtStr: encoded ? streamType :
+        `${writeThrough ? "image/x-raw, format=BGR16" : "video/x-raw, format=RGB16"}, width=${width}, height=${height}, framerate=0/1`
+    };
+    let sent = false;
     try {
       if (writeThrough) {
         const settings = new ArrayBuffer(28);
@@ -161,11 +167,7 @@
         view.setUint32(24, 0x09, true);
         await bp.sendSLHead({ cmdType: 18, cmdLength: 28, ab: settings });
       }
-      await bp.sendPLHead({
-        cmdType: 5,
-        fmtStr: encoded ? streamType :
-          `${writeThrough ? "image/x-raw, format=BGR16" : "video/x-raw, format=RGB16"}, width=${width}, height=${height}, framerate=0/1`
-      });
+      await bp.sendPLHead(startTag);
     } catch (error) {
       try {
         await bp.sendSLHead({ cmdType: 2 });
@@ -205,9 +207,13 @@
         }
         if (writeThrough) await sendFrame(bp, buffer.buffer, width, height);
         else {
+          // Experiment: make every frame the first one of its stream.
+          if (restart && sent) {
+            await bp.sendPLHead({ cmdType: 6 });
+            await bp.sendPLHead(startTag);
+          }
           await sendFrame(bp, buffer.buffer);
-          // sendMediaData never adds a zero-length packet for an ArrayBuffer (no .length).
-          if (zlp) await bp.sendPLZero();
+          sent = true;
         }
       },
       async close() {
@@ -225,7 +231,7 @@
     const tab = addTab(`Model ${bp.model} Panel test`);
     const container = document.querySelector(`.tab-content #tab${tab}`);
     try {
-      container.innerHTML = await $.get("diagnostic/panel.html?v=5");
+      container.innerHTML = await $.get("diagnostic/panel.html?v=6");
       const get = (selector) => container.querySelector(selector);
       const canvas = get(".diagnostic-preview");
       canvas.width = bp.resX;
