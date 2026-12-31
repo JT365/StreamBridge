@@ -76,7 +76,7 @@
     }
     const average = times.reduce((a, b) => a + b, 0) / times.length;
     add(`Speed (${times.length} full frames)`, "INFO",
-      `${average.toFixed(1)} ms/frame, ${(1000 / average).toFixed(1)} fps, worst ${Math.max(...times).toFixed(1)} ms. Includes drawing, conversion and USB write; not display latency.`);
+      `${average.toFixed(1)} ms/frame, ${(1000 / average).toFixed(1)} fps, worst ${Math.max(...times).toFixed(1)} ms. Includes drawing, conversion or encoding, and USB write; not display latency.`);
     add("Close and reconnect", "SKIP", "Not attempted: reconnecting may interrupt other StreamBridge tabs.");
     add("Native driver / video mode", "SKIP", "Libre Panel-specific native driver and video checks are not available.");
     await send("finished");
@@ -133,7 +133,8 @@
 
   async function createTransport(bp, canvas, streamType) {
     const writeThrough = streamType === "Write-through";
-    if (!writeThrough && streamType !== "RGB565") throw new Error(`Unknown stream type: ${streamType}`);
+    const encoded = streamType === "image/png" || streamType === "image/jpeg";
+    if (!writeThrough && streamType !== "RGB565" && !encoded) throw new Error(`Unknown stream type: ${streamType}`);
     if (writeThrough && !Object.prototype.hasOwnProperty.call(writeThroughRotations, bp.model)) {
       throw new Error(`Unknown Write-through orientation for panel model ${bp.model}.`);
     }
@@ -149,7 +150,7 @@
       outputCtx = output.getContext("2d", { willReadFrequently: true });
       if (!outputCtx) throw new Error("Canvas 2D is unavailable.");
     }
-    const buffer = new Uint16Array(width * height);
+    const buffer = encoded ? null : new Uint16Array(width * height);
     try {
       if (writeThrough) {
         const settings = new ArrayBuffer(28);
@@ -160,7 +161,8 @@
       }
       await bp.sendPLHead({
         cmdType: 5,
-        fmtStr: `${writeThrough ? "image/x-raw, format=BGR16" : "video/x-raw, format=RGB16"}, width=${width}, height=${height}, framerate=0/1`
+        fmtStr: encoded ? streamType :
+          `${writeThrough ? "image/x-raw, format=BGR16" : "video/x-raw, format=RGB16"}, width=${width}, height=${height}, framerate=0/1`
       });
     } catch (error) {
       try {
@@ -176,6 +178,17 @@
       },
       async show(type, detail) {
         drawTestImage(bp, ctx, portrait, type, detail);
+        if (encoded) {
+          const blob = await new Promise((resolve, reject) => {
+            canvas.toBlob((image) => {
+              if (!image) reject(new Error(`Could not encode ${streamType} frame.`));
+              else if (image.type !== streamType) reject(new Error(`Browser does not support ${streamType} encoding.`));
+              else resolve(image);
+            }, streamType);
+          });
+          await sendFrame(bp, await blob.arrayBuffer());
+          return;
+        }
         if (rotated) {
           // Match the Write-through panel's framebuffer orientation.
           outputCtx.save();
@@ -206,7 +219,7 @@
     const tab = addTab(`Model ${bp.model} Panel test`);
     const container = document.querySelector(`.tab-content #tab${tab}`);
     try {
-      container.innerHTML = await $.get("diagnostic/panel.html?v=3");
+      container.innerHTML = await $.get("diagnostic/panel.html?v=4");
       const get = (selector) => container.querySelector(selector);
       const canvas = get(".diagnostic-preview");
       canvas.width = bp.resX;

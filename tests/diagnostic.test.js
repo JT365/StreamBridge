@@ -95,7 +95,7 @@ for (const tagName of ["TEXTAREA", "PRE"]) {
     const displayed = tagName === "TEXTAREA" ? elements.report.value : elements.report.textContent;
     assert.match(displayed, /\[FAIL\] Test: Canvas 2D is unavailable/);
     assert.equal(displayed, copied);
-    assert.equal(requested, "diagnostic/panel.html?v=3");
+    assert.equal(requested, "diagnostic/panel.html?v=4");
   });
 }
 
@@ -103,6 +103,10 @@ for (const [streamType, model, tag, dimensions, rotated, failure] of [
   ["Write-through", "8", "image/x-raw, format=BGR16", [2, 4], true, "frame"],
   ["Write-through", "5", "image/x-raw, format=BGR16", [4, 2], false, "frame"],
   ["RGB565", "8", "video/x-raw, format=RGB16", [4, 2], false, "frame"],
+  ["image/png", "8", "image/png", null, false, "frame"],
+  ["image/jpeg", "8", "image/jpeg", null, false, "frame"],
+  ["image/jpeg", "8", "image/jpeg", null, false, "encode"],
+  ["image/jpeg", "8", "image/jpeg", null, false, "fallback"],
   ["Write-through", "8", "image/x-raw, format=BGR16", [2, 4], true, "tag"],
   ["Write-through", "unknown", null, null, false, "unknown"]
 ]) {
@@ -122,6 +126,15 @@ for (const [streamType, model, tag, dimensions, rotated, failure] of [
       getImageData() { return { data: pixels }; }
     };
     elements.preview.getContext = () => ctx;
+    const encoded = streamType.startsWith("image/");
+    const encodes = [];
+    elements.preview.toBlob = (callback, type) => {
+      encodes.push(type);
+      callback(failure === "encode" ? null : {
+        type: failure === "fallback" ? "image/png" : type,
+        async arrayBuffer() { return new Uint8Array([0x12, 0x34]).buffer; }
+      });
+    };
     const container = { querySelector: (selector) => elements[selector.replace(".diagnostic-", "")] };
     let open;
     const tags = [], commands = [], frames = [];
@@ -135,7 +148,7 @@ for (const [streamType, model, tag, dimensions, rotated, failure] of [
         if (failure === "tag") throw new Error("USB disconnected");
       },
       async sendMediaData(data, ...size) {
-        frames.push({ pixels: Array.from(new Uint16Array(data)), size });
+        frames.push({ bytes: Array.from(new Uint8Array(data)), size });
         throw new Error("USB disconnected");
       }
     };
@@ -156,16 +169,18 @@ for (const [streamType, model, tag, dimensions, rotated, failure] of [
     await new Promise(setImmediate);
     assert.equal(elements.stream.disabled, false);
     if (failure !== "unknown") {
-      assert.equal(tags[0], `${tag}, width=${dimensions[0]}, height=${dimensions[1]}, framerate=0/1`);
+      assert.equal(tags[0], encoded ? tag : `${tag}, width=${dimensions[0]}, height=${dimensions[1]}, framerate=0/1`);
     } else {
       assert.equal(tags.length, 0);
     }
     if (failure === "frame") {
-      assert.deepEqual(frames[0].pixels.slice(0, 3), [0xf800, 0x07e0, 0x001f]);
+      assert.deepEqual(frames[0].bytes.slice(0, encoded ? 2 : 6),
+        encoded ? [0x12, 0x34] : [0x00, 0xf8, 0xe0, 0x07, 0x1f, 0x00]);
       assert.deepEqual(frames[0].size, streamType === "Write-through" ? dimensions : []);
     } else {
       assert.equal(frames.length, 0);
     }
+    if (encoded) assert.deepEqual(encodes, [streamType]);
     assert.equal(rotations.length, failure === "frame" && rotated ? 1 : 0);
     if (failure === "frame" && rotated) assert.equal(rotations[0], -Math.PI / 2);
     const expectedCommands = failure === "unknown" ? [] : streamType === "Write-through" ? [18, 2] : [2];
@@ -176,6 +191,63 @@ for (const [streamType, model, tag, dimensions, rotated, failure] of [
       assert.equal(settings.getUint32(24, true), 9);
     }
     assert.ok(elements.report.value.includes(`Stream type: ${streamType}\n`));
-    assert.match(elements.report.value, failure === "unknown" ? /Unknown Write-through orientation/ : /USB disconnected/);
+    const message = failure === "unknown" ? /Unknown Write-through orientation/ :
+      failure === "encode" ? /Could not encode image\/jpeg frame/ :
+        failure === "fallback" ? /Browser does not support image\/jpeg encoding/ : /USB disconnected/;
+    assert.match(elements.report.value, message);
+  });
+}
+
+for (const streamType of ["image/png", "image/jpeg"]) {
+  test(`${streamType} sends consecutive encoded images under one stream tag`, async () => {
+    const elements = {};
+    for (const name of ["preview", "status", "question", "report", "stream", "start", "cancel", "close", "copy", "download"]) {
+      elements[name] = { addEventListener(event, callback) { this[event] = callback; } };
+    }
+    const ctx = { save() {}, translate() {}, rotate() {}, drawImage() {}, restore() {} };
+    elements.preview.getContext = () => ctx;
+    elements.preview.toBlob = (callback, type) => callback({
+      type, async arrayBuffer() { return new Uint8Array([0x12, 0x34]).buffer; }
+    });
+    elements.report.tagName = "TEXTAREA";
+    elements.stream.value = streamType;
+    elements.question.replaceChildren = () => {};
+    elements.question.append = (element) => {
+      if (element.textContent === "Yes") queueMicrotask(() => element.click());
+    };
+    const events = [];
+    let open;
+    const $ = () => ({ appendTo() { return this; }, on(event, callback) { open = callback; }, tooltip() {} });
+    $.get = async () => "";
+    const context = {
+      $, apps: [], addTab: () => 1, closeTab() {},
+      document: {
+        querySelector: () => ({ querySelector: (selector) => elements[selector.replace(".diagnostic-", "")] }),
+        createElement: () => ({
+          style: {}, getContext: () => ctx,
+          addEventListener(event, callback) { this[event] = callback; }
+        })
+      },
+      DiagnosticCards: { card() {} }, AbortController, setTimeout, clearTimeout,
+      console: { error() {} }
+    };
+    context.window = context;
+    const bp = {
+      model: "8", resX: 4, resY: 2,
+      async sendPLHead({ fmtStr }) { events.push(fmtStr); },
+      async sendSLHead({ cmdType }) { events.push(cmdType); },
+      async sendMediaData(data) {
+        events.push(Array.from(new Uint8Array(data)));
+        if (events.length === 3) throw new Error("Stop after two frames");
+      }
+    };
+    vm.runInNewContext(fs.readFileSync(require.resolve("../diagnostic/diagnostic.js"), "utf8"), context);
+    context.apps[0](bp);
+    open();
+    await new Promise(setImmediate);
+    elements.start.click();
+    await new Promise(setImmediate);
+    assert.deepEqual(events, [streamType, [0x12, 0x34], [0x12, 0x34], 2]);
+    assert.match(elements.report.value, /Stop after two frames/);
   });
 }

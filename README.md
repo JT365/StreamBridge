@@ -17,13 +17,15 @@ https://jt365.github.io/StreamBridge
 Connect a BeadaPanel, close other panel applications, and choose **Panel test**
 in the app bar. Choose a stream type before starting: **Write-through**
 (`image/x-raw` BGR16, rotated per model) or **RGB565**
-(`video/x-raw` RGB16 at native resolution, as used by the clock wall). The report
-records the choice. Both rotations use Canvas 2D; acceleration depends on the
-browser and device. Follow the questions while watching the panel. The test shows
+(`video/x-raw` RGB16 at native resolution, as used by the clock wall),
+**image/png**, or **image/jpeg**. The image modes encode each frame in the
+browser; JPEG uses the browser's default quality and may show compression
+artifacts. The report records the choice. Rotations use Canvas 2D; acceleration
+depends on the browser and device. Follow the questions while watching the panel. The test shows
 orientation and colour cards and edge rulers, measures up to eight full-frame
 USB writes (stopping after at least two if their combined time reaches 20
 seconds), and offers a copyable or downloadable report.
-The speed includes drawing and conversion; it is not end-to-end display
+The speed includes drawing, conversion or encoding, and USB writes; it is not end-to-end display
 latency. Stop or close other StreamBridge panel tabs first: this test does not
 take exclusive ownership of the panel.
 
