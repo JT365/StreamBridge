@@ -25,6 +25,8 @@ depends on the browser and device. Follow the questions while watching the panel
 orientation and colour cards and edge rulers, measures up to eight full-frame
 USB writes (stopping after at least two if their combined time reaches 20
 seconds), and offers a copyable or downloadable report.
+For RGB565, visual test frames are sent twice to help panels with a one-frame
+video buffer show the current card; the speed test still measures single frames.
 The speed includes drawing, conversion or encoding, and USB writes; it is not end-to-end display
 latency. Stop or close other StreamBridge panel tabs first: this test does not
 take exclusive ownership of the panel.

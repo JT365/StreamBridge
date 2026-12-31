@@ -48,6 +48,75 @@ test("cancellation during USB write prevents further questions and sends", async
   assert.equal(questions, 0);
 });
 
+test("RGB565 visual checks advance a simulated one-frame display buffer", async () => {
+  const elements = {};
+  for (const name of ["preview", "status", "question", "report", "stream", "start", "cancel", "close", "copy", "download"]) {
+    elements[name] = { addEventListener(event, callback) { this[event] = callback; } };
+  }
+  let drawn = 0, pending = null, visible = null, open;
+  const frames = [], observed = [];
+  const ctx = {
+    save() {}, restore() {}, translate() {}, rotate() {}, drawImage() {},
+    getImageData() { return { data: new Uint8ClampedArray([drawn * 8, 0, 0, 255]) }; }
+  };
+  elements.preview.getContext = () => ctx;
+  elements.report.tagName = "TEXTAREA";
+  elements.stream.value = "RGB565";
+  elements.question.replaceChildren = () => {};
+  elements.question.append = (...children) => {
+    for (const element of children) {
+      if (element.textContent === "Yes" || element.textContent === "Next") {
+        observed.push(visible);
+        queueMicrotask(() => element.click());
+      }
+    }
+  };
+  const $ = () => ({ appendTo() { return this; }, on(event, callback) { open = callback; }, tooltip() {} });
+  $.get = async () => "";
+  const context = {
+    $, apps: [], addTab: () => 1, closeTab() {},
+    document: {
+      querySelector: () => ({ querySelector: (selector) => elements[selector.replace(".diagnostic-", "")] }),
+      createElement: () => ({
+        style: {}, value: "", getContext: () => ctx,
+        setAttribute() {},
+        addEventListener(event, callback) { this[event] = callback; }
+      })
+    },
+    DiagnosticCards: {
+      card(_ctx, _w, _h, label) {
+        drawn = label.includes("portrait") ? 2 : label.includes("Speed") ? 4 :
+          label.includes("finished") ? 5 : 1;
+      },
+      ruler() { drawn = 3; },
+      rulerLayout() { return { marks: [2, 4] }; }
+    },
+    AbortController, DOMException, performance,
+    setTimeout: (...args) => { const timer = setTimeout(...args); timer.unref(); return timer; },
+    clearTimeout, console: { error() {} }
+  };
+  context.window = context;
+  const bp = {
+    model: "8", resX: 1, resY: 1, async sendPLHead() {}, async sendSLHead() {},
+    async sendMediaData(data) {
+      const current = new Uint16Array(data)[0] >> 11;
+      frames.push(current);
+      visible = pending;
+      pending = current;
+    }
+  };
+  vm.runInNewContext(fs.readFileSync(require.resolve("../diagnostic/diagnostic.js"), "utf8"), context);
+  context.apps[0](bp);
+  open();
+  await new Promise(setImmediate);
+  elements.start.click();
+  await new Promise(setImmediate);
+  assert.equal(elements.status.textContent, "Test finished.");
+  assert.deepEqual(observed, [1, 2, 3, 3, 3, 3]);
+  assert.deepEqual(frames, [1, 1, 2, 2, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5]);
+  assert.equal(visible, 5);
+});
+
 test("propagates USB failures instead of reporting success", async () => {
   const transport = { show: async () => { throw new Error("USB disconnected"); } };
   await assert.rejects(runTest(transport, async () => "yes",

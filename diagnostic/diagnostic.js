@@ -34,7 +34,7 @@
     };
     const send = async (type, detail) => {
       cancelled(signal);
-      await transport.show(type, detail);
+      await transport.show(type, detail, signal);
       cancelled(signal);
     };
     const question = async (type, text, options) => {
@@ -176,7 +176,7 @@
       rulerMarks(edge) {
         return DiagnosticCards.rulerLayout(bp.resX, bp.resY, edge).marks;
       },
-      async show(type, detail) {
+      async show(type, detail, signal) {
         drawTestImage(bp, ctx, portrait, type, detail);
         if (encoded) {
           const blob = await new Promise((resolve, reject) => {
@@ -202,7 +202,14 @@
           buffer[i] = ((pixels[p] >> 3) << 11) | ((pixels[p + 1] >> 2) << 5) | (pixels[p + 2] >> 3);
         }
         if (writeThrough) await sendFrame(bp, buffer.buffer, width, height);
-        else await sendFrame(bp, buffer.buffer);
+        else {
+          await sendFrame(bp, buffer.buffer);
+          // Some video pipelines display the preceding frame until another arrives.
+          if (type !== "speed") {
+            if (signal && signal.aborted) throw new DOMException("Test cancelled", "AbortError");
+            await sendFrame(bp, buffer.buffer);
+          }
+        }
       },
       async close() {
         await bp.sendSLHead({ cmdType: 2 });
