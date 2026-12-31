@@ -1,0 +1,28 @@
+<div class="form-fw">
+  <div class="form-fw" style="background: #10182b;">
+    <iframe class="aquarium-preview" title="Aquarium preview" style="display:block;width:100%;border:0"></iframe>
+  </div>
+  <div class="form-fw">
+    <div class="form-oper">
+      <div class="form-loop">
+        <button class="aquarium-start btn btn-primary" type="button" disabled>Start</button>
+        <button class="aquarium-stop btn btn-primary" type="button" disabled>Stop</button>
+        <button class="aquarium-close btn btn-primary" type="button" disabled>Close</button>
+      </div>
+      <div class="form-loop">
+        <label>Quality
+          <select class="aquarium-quality">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="auto" selected>Auto</option>
+          </select>
+        </label>
+        <label>Time
+          <input class="aquarium-time" type="range" min="0" max="23" value="12">
+        </label>
+      </div>
+    </div>
+    <p class="aquarium-status" role="status">Loading aquarium…</p>
+  </div>
+</div>

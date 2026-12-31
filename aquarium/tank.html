@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aquarium</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #10182b; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  </style>
+  <script>window.aquariumAssetURL = path => path;</script>
+  <script defer src="vendor/three.min.js"></script>
+  <script defer src="vendor/gltf-loader.min.js"></script>
+  <script defer src="vendor/meshopt_decoder.js"></script>
+  <script defer src="vendor/ktx2-loader.min.js"></script>
+  <script defer src="assets/catalog/builtin.js"></script>
+  <script defer src="asset-registry.js"></script>
+  <script defer src="aquarium-layout.js"></script>
+  <script defer src="sand-physics.js"></script>
+  <script defer src="sand-material.js"></script>
+  <script defer src="substrate-grains.js"></script>
+  <script defer src="sediment-suspension.js"></script>
+  <script defer src="stone-model.js"></script>
+  <script defer src="assets/plants/leaf-photo-data.js"></script>
+  <script defer src="plant-model.js"></script>
+  <script defer src="plant-instances.js"></script>
+  <script defer src="fish-motion.js"></script>
+  <script defer src="assets/fish/fish-photo-data.js"></script>
+  <script defer src="fish-species.js"></script>
+  <script defer src="fish-models.js"></script>
+  <script defer src="fish-food.js"></script>
+  <script defer src="assets/living-room-v4/room-grain.js"></script>
+  <script defer src="living-room-model.js"></script>
+  <script defer src="room-batches.js"></script>
+  <script defer src="catalog-decor.js"></script>
+  <script defer src="room-daylight.js"></script>
+  <script defer src="aquarium-daylight.js"></script>
+  <script defer src="aquarium-ibl.js"></script>
+  <script defer src="aquarium-glass.js"></script>
+  <script defer src="aquarium-water.js"></script>
+  <script defer src="assets/water/caustic-lut.js"></script>
+  <script defer src="aquarium-caustics.js"></script>
+  <script defer src="aquarium-aeration.js"></script>
+  <script defer src="aquarium-decor.js"></script>
+  <script defer src="quality-config.js"></script>
+  <script defer src="scene.js"></script>
+  <script defer src="tank.js"></script>
+</head>
+<body><canvas id="aquarium" inert aria-label="Aquarium. Click to feed the fish."></canvas></body>
+</html>

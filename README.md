@@ -24,3 +24,17 @@ The game is adapted from [fruit_ninja_phaser3](https://github.com/DylanCOSTACODE
 at commit `172ed9caf44bd382e72e020613636c641cb0cf85` (MIT; see
 `fruit/UPSTREAM-LICENSE.txt`). Phaser 3.55.2 is included under its MIT license
 in `fruit/vendor/LICENSE.txt`.
+
+## Aquarium (experimental)
+
+Connect a BeadaPanel and open Aquarium. Press Start to send the animated
+aquarium to the panel, Stop to pause, and Close to release it. Click the aquarium
+in the browser preview to feed the fish; panel touch is supported on models 5S
+and 8. The controls also adjust rendering quality and time of day. A browser
+with WebGL 2 is required.
+
+The scene is adapted from [cyber-eco-fish-tank](https://github.com/Jason-YCX/cyber-eco-fish-tank)
+at commit `7998887250fa8c5ed80982d4f0d13f5357acc0b0`. This initial version
+omits the upstream room, stones and editing tools. See
+`aquarium/UPSTREAM-LICENSE.txt` for the upstream code license and
+`aquarium/ATTRIBUTION.md` for the separate fish and plant asset credits.
