@@ -24,6 +24,7 @@
     { length: .047, height: .017, speed: .066, seed: 47543 },
     { length: .038, height: .013, speed: .054, seed: 53657 },
   ];
+  const randomFishSize = () => 1.4 + Math.random() * 0.5;
   const clamp = THREE.MathUtils.clamp;
 
   let skinReady, skinMaps;
@@ -581,7 +582,11 @@
       models.push({ pool, index: pool.count++, scale: fishScale(species, length, height),
         cruise: speed, seedPhase: seed / 997, previousYaw: null, bank: 0 });
     }
-    fishStyles.forEach(install);
+    const initialSpecs = fishStyles.map(style => {
+      const size = randomFishSize();
+      return { ...style, length: style.length * size, height: style.height * size };
+    });
+    initialSpecs.forEach(install);
 
     function addFish(species, motion, position) {
       const count = counts.get(species) || 0;
@@ -590,7 +595,7 @@
       if (!external && species !== 'cardinal' && !Object.hasOwn(window.aquariumFishSpecies.anatomy, species)) return false;
       const data = external ? templateFor(species) : species === 'cardinal' ? fishStyles[count % fishStyles.length] :
         window.aquariumFishSpecies.anatomy[species];
-      const size = species === 'cardinal' ? 1 : [1, .91, 1.06, .96][count % 4];
+      const size = randomFishSize();
       const spec = { species, length: data.length * size, height: data.height * size,
         speed: external ? entry.speed || .057 : data.speed, layer: entry?.layer,
         seed: Math.imul(models.length + 1, 5381) >>> 0 };
@@ -638,6 +643,6 @@
       for (const pool of pools.values()) pool.upload();
     }
 
-    return { specs: fishStyles.map((style) => ({ ...style })), render, addFish, previewFish };
+    return { specs: initialSpecs, render, addFish, previewFish };
   };
 })();

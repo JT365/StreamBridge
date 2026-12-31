@@ -522,15 +522,24 @@ function createFishMotion({ bounds, waterLevel, groundHeight, stone, stones, fis
       if (Number.isFinite(position.y)) swimmer.y = position.y;
       else if (species === 'pandaCory') swimmer.y = floorAt(swimmer, swimmer.x, swimmer.z) + .002;
     }
-    readjust(swimmer, rock);
-    if (!isClear(swimmer, rock, swimmer.x, swimmer.y, swimmer.z) ||
-        !clearOfFish(swimmer, swimmer.x, swimmer.y, swimmer.z, startHeading)) return null;
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      readjust(swimmer, rock);
+      if (isClear(swimmer, rock, swimmer.x, swimmer.y, swimmer.z) &&
+          clearOfFish(swimmer, swimmer.x, swimmer.y, swimmer.z, startHeading)) break;
+      if (attempt === 11) return null;
+      chooseGoal(swimmer, rock);
+      swimmer.x = swimmer.goal.x;
+      swimmer.y = swimmer.goal.y;
+      swimmer.z = swimmer.goal.z;
+    }
     chooseGoal(swimmer, rock);
     fish.push(swimmer);
     return swimmer;
   }
   const initialStones = readStones();
-  for (const spec of fishSpecs) addFish(spec, null, initialStones);
+  for (const spec of fishSpecs) {
+    if (!addFish(spec, null, initialStones)) throw new Error('Could not place an initial aquarium fish.');
+  }
 
   function update(dt) {
     if (!Number.isFinite(dt) || dt <= 0) return;

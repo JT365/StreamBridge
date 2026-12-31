@@ -237,3 +237,21 @@ test("fish detects distant food, approaches and eats it", () => {
   }
   assert.ok(food.points().length < 5, "a fish consumes food rather than merely spawning it");
 });
+
+test("fish placement retries away from an unusable position and reports impossible initial placement", () => {
+  const context = {};
+  const source = fs.readFileSync(path.join(__dirname, "../aquarium/fish-motion.js"), "utf8");
+  vm.runInNewContext(`${source}\nglobalThis.createFishMotion = createFishMotion;`, context);
+  const spec = { length: 0.08, height: 0.03, speed: 0.06, seed: 1 };
+  const environment = {
+    bounds: { minX: -0.71, maxX: 0.71, minZ: -0.29, maxZ: 0.29 },
+    waterLevel: 0.588, groundHeight: x => x < 0 ? null : 0.05, stones: () => []
+  };
+  const motion = context.createFishMotion({ ...environment, fishSpecs: [] });
+  const fish = motion.addFish(spec, { x: -0.6, y: 0.3, z: 0 });
+  assert.ok(fish);
+  assert.ok(fish.x > 0.1);
+  assert.throws(() => context.createFishMotion({
+    ...environment, groundHeight: () => null, fishSpecs: [spec]
+  }), /Could not place an initial aquarium fish/);
+});

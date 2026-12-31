@@ -31,7 +31,8 @@ Connect a BeadaPanel and open Aquarium. Press Start to send the animated
 aquarium to the panel, Stop to pause, and Close to release it. Click the aquarium
 in the browser preview to feed the fish; panel touch is supported on models 5S
 and 8. A blue ring marks a successful feeding. The controls also adjust
-rendering quality and time of day. The menus add fish, plants and a stone;
+rendering quality and time of day. Fish start larger and vary randomly in size,
+including fish added through the menu. The menus add fish, plants and a stone;
 placement is automatic and changes are not saved after closing the tab.
 A browser with WebGL 2 is required.
 
