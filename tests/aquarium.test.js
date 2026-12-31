@@ -15,7 +15,7 @@ function fixture() {
     ready: Promise.resolve(), canvas: {},
     start() { this.started = true; },
     stop() { this.started = false; },
-    feed(x, y) { feeds.push([x, y]); },
+    feed(x, y) { feeds.push([x, y]); return 5; },
     qualityMode: "auto", quality() {}, lighting() {}
   };
   const preview = { style: {}, contentWindow: { aquariumBridge: bridge } };
@@ -37,8 +37,6 @@ function fixture() {
     async init(touch) { panelTouch = touch; return output; }
     async start() {
       this.isActive = true;
-      panelTouch(10, 20, true);
-      panelTouch(0, 0, false);
     }
     async stop() { this.isActive = false; }
     async destroy() { destroyed = true; }
@@ -80,6 +78,7 @@ function fixture() {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../aquarium/aquarium.js"), "utf8"), context);
   context.apps[0]({ model: "8", resX: 320, resY: 180 });
   return { register: () => register.call(button), handlers, controls, bridge, frames, uniforms, feeds,
+    touch: (...args) => panelTouch(...args),
     destroyed: () => destroyed };
 }
 
@@ -90,7 +89,13 @@ test("starts, maps a touch, resets rotation, stops and closes", async () => {
   assert.ok(f.handlers.start, "aquarium finishes loading");
   await f.handlers.start();
   assert.equal(f.bridge.started, true);
+  f.touch(10, 20, true);
   assert.equal(f.feeds.length, 1);
+  f.touch(12, 22, true);
+  assert.equal(f.feeds.length, 1);
+  f.touch(0, 0, false);
+  f.touch(10, 20, true);
+  assert.equal(f.feeds.length, 2);
   assert.ok(Math.abs(f.feeds[0][0] - 309 / 320) < 1e-8);
   assert.ok(Math.abs(f.feeds[0][1] - 159 / 180) < 1e-8);
   const frame = f.frames.values().next().value;
@@ -108,21 +113,38 @@ test("starts, maps a touch, resets rotation, stops and closes", async () => {
 
 test("feeding falls back to the projected water surface", async () => {
   const points = [];
+  let marker;
+  const renderer = { autoClear: true, render() {} };
   const tank = {
     ready: Promise.resolve(), resize() {}, frameFront() {}, setLightingHour() {},
+    renderer,
     feedAt(point) {
       points.push([point.x, point.y]);
       return Math.abs(point.y - 0.8) < 1e-8 ? 5 : 0;
     }
   };
-  const canvas = { addEventListener() {} };
+  const canvas = { width: 320, height: 180, addEventListener() {} };
   const context = {
     document: { getElementById: () => canvas },
     addEventListener() {},
     aquariumAssets: { ready: Promise.resolve() },
     loadAquariumFishSkin: async () => {},
     createAquariumScene: () => tank,
-    THREE: { Vector2: class { constructor(x, y) { this.x = x; this.y = y; } } },
+    THREE: {
+      Vector2: class { constructor(x, y) { this.x = x; this.y = y; } },
+      Scene: class { add() {} },
+      OrthographicCamera: class { position = {}; },
+      RingGeometry: class {},
+      MeshBasicMaterial: class {},
+      Mesh: class {
+        constructor() {
+          marker = this;
+          this.position = { set(...args) { marker.pos = args; } };
+          this.scale = { set(...args) { marker.size = args; } };
+        }
+      }
+    },
+    performance: { now: () => 10 },
     requestAnimationFrame: () => 1,
     cancelAnimationFrame() {}
   };
@@ -131,6 +153,10 @@ test("feeding falls back to the projected water surface", async () => {
   await context.aquariumBridge.ready;
   assert.equal(context.aquariumBridge.feed(0.5, 0.5), 5);
   assert.deepEqual(points[0], [0, 0]);
+  assert.deepEqual(marker.pos, [0, 0, 0]);
+  tank.feedAt = point => Math.abs(point.x) < 0.01 && Math.abs(point.y - 0.8) < 1e-8 ? 5 : 0;
+  assert.equal(context.aquariumBridge.feed(0, 0.5), 5);
+  assert.deepEqual(marker.pos, [-1, 0, 0]);
   assert.equal(context.aquariumBridge.feed(-1, 0.5), 0);
   assert.equal(context.aquariumBridge.feed(NaN, 0.5), 0);
 });

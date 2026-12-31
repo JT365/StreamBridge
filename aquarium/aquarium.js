@@ -13,7 +13,7 @@
     let dmp, gl, bridge, preview, texture, frameId;
     let running = false;
     let acceptTouch = false;
-    let touchPoint = null;
+    let touchDown = false;
 
     try {
       $(workshop).html(await $.get("aquarium/aquarium.html"));
@@ -29,10 +29,12 @@
       dmp = new Dumpling(bp);
       const output = await dmp.init((x, y, down) => {
         if (!acceptTouch || !bridge) return;
-        if (down) touchPoint = { x, y };
-        else if (touchPoint) {
-          bridge.feed((bp.resX - 1 - touchPoint.x) / bp.resX, (bp.resY - 1 - touchPoint.y) / bp.resY);
-          touchPoint = null;
+        if (!down) {
+          touchDown = false;
+        } else if (!touchDown) {
+          touchDown = true;
+          const count = bridge.feed((bp.resX - 1 - x) / bp.resX, (bp.resY - 1 - y) / bp.resY);
+          status(count ? "Fish fed." : "Could not feed at this position.");
         }
       });
       if (!output) throw new Error("Panel initialization failed; check the connection.");
@@ -102,7 +104,7 @@
         if (!running) return;
         running = false;
         acceptTouch = false;
-        touchPoint = null;
+        touchDown = false;
         cancelAnimationFrame(frameId);
         bridge.stop();
         await dmp.stop();

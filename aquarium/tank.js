@@ -4,6 +4,8 @@
   let tank;
   let frameId = null;
   let previousTime = null;
+  let feedback;
+  let feedbackUntil = 0;
 
   function frame(time) {
     const seconds = previousTime === null ? 0 : Math.max(0, (time - previousTime) / 1000);
@@ -11,6 +13,16 @@
     tank.settleSand(seconds);
     tank.quality.updateFrameTime(seconds * 1000);
     tank.render(time / 1000, seconds);
+    if (feedback && time < feedbackUntil) {
+      const renderer = tank.renderer;
+      const autoClear = renderer.autoClear;
+      renderer.autoClear = false;
+      try {
+        renderer.render(feedback.scene, feedback.camera);
+      } finally {
+        renderer.autoClear = autoClear;
+      }
+    }
     frameId = requestAnimationFrame(frame);
   }
 
@@ -30,15 +42,21 @@
   function feed(x, y) {
     if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) return 0;
     const pointer = new THREE.Vector2(x * 2 - 1, 1 - y * 2);
-    const direct = tank.feedAt(pointer);
-    if (direct) return direct;
+    let added = tank.feedAt(pointer);
     // The front view projects the water surface to a narrow strip.
-    for (let i = 0; i <= 40; i++) {
-      pointer.y = 1 - i / 20;
-      const added = tank.feedAt(pointer);
-      if (added) return added;
+    for (let step = 0; !added && step <= 4; step++) {
+      pointer.x = (x * 2 - 1) * (1 - step / 4);
+      for (let i = 0; !added && i <= 40; i++) {
+        pointer.y = 1 - i / 20;
+        added = tank.feedAt(pointer);
+      }
     }
-    return 0;
+    if (added) {
+      feedback.marker.position.set(x * 2 - 1, 1 - y * 2, 0);
+      feedback.marker.scale.set(canvas.height / canvas.width, 1, 1);
+      feedbackUntil = performance.now() + 1500;
+    }
+    return added;
   }
 
   canvas.addEventListener("pointerup", event => {
@@ -55,6 +73,15 @@
       tank.resize();
       tank.frameFront(0);
       tank.setLightingHour(12);
+      const scene = new THREE.Scene();
+      const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
+      camera.position.z = 1;
+      const marker = new THREE.Mesh(
+        new THREE.RingGeometry(0.055, 0.075, 32),
+        new THREE.MeshBasicMaterial({ color: 0x66eeff, depthTest: false, toneMapped: false })
+      );
+      scene.add(marker);
+      feedback = { scene, camera, marker };
       start();
       canvas.inert = false;
     })(),

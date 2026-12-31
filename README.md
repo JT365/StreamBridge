@@ -30,7 +30,8 @@ in `fruit/vendor/LICENSE.txt`.
 Connect a BeadaPanel and open Aquarium. Press Start to send the animated
 aquarium to the panel, Stop to pause, and Close to release it. Click the aquarium
 in the browser preview to feed the fish; panel touch is supported on models 5S
-and 8. The controls also adjust rendering quality and time of day. A browser
+and 8. A blue ring marks a successful feeding. The controls also adjust
+rendering quality and time of day. A browser
 with WebGL 2 is required.
 
 The scene is adapted from [cyber-eco-fish-tank](https://github.com/Jason-YCX/cyber-eco-fish-tank)
