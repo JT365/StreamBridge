@@ -60,7 +60,7 @@
           clearTimeout(timeout);
           reject(new Error("Could not load the aquarium."));
         };
-        preview.src = "aquarium/tank.html";
+        preview.src = "aquarium/tank.html?v=touch-2";
       });
 
       function draw() {

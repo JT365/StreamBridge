@@ -39,3 +39,6 @@ at commit `7998887250fa8c5ed80982d4f0d13f5357acc0b0`. This initial version
 omits the upstream room, stones and editing tools. See
 `aquarium/UPSTREAM-LICENSE.txt` for the upstream code license and
 `aquarium/ATTRIBUTION.md` for the separate fish and plant asset credits.
+When changing aquarium integration scripts, update the corresponding `?v=`
+values on the app script, preview page, and tank script so browsers load the
+new versions.
