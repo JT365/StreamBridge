@@ -11,12 +11,18 @@ function fixture() {
   const feeds = [];
   let nextFrame = 0;
   const frames = new Map();
+  const added = [];
   const bridge = {
     ready: Promise.resolve(), canvas: {},
     start() { this.started = true; },
     stop() { this.started = false; },
     feed(x, y) { feeds.push([x, y]); return 5; },
-    qualityMode: "auto", quality() {}, lighting() {}
+    qualityMode: "auto", quality() {}, lighting() {},
+    async add(kind, type) {
+      added.push([kind, type]);
+      if (type === "broken") throw new Error("load failed");
+      return type !== "full";
+    }
   };
   const preview = { style: {}, contentWindow: { aquariumBridge: bridge } };
   Object.defineProperty(preview, "src", {
@@ -41,11 +47,11 @@ function fixture() {
     async stop() { this.isActive = false; }
     async destroy() { destroyed = true; }
   }
-  for (const name of ["start", "stop", "close", "status", "quality", "time"]) {
+  for (const name of ["start", "stop", "close", "status", "quality", "time", "add", "fish", "plant", "stone"]) {
     controls[name] = {
       on(event, handler) { handlers[name] = handler; return this; },
       prop(key, value) { this[key] = value; return this; },
-      val(value) { this.value = value; return this; },
+      val(value) { if (value === undefined) return this.value; this.value = value; return this; },
       text(value) { this.value = value; return this; }
     };
   }
@@ -69,7 +75,7 @@ function fixture() {
   }
   $.get = async () => "";
   const context = {
-    $, Dumpling, apps: [], console, setTimeout, clearTimeout,
+    $, Dumpling, apps: [], console: { error() {} }, setTimeout, clearTimeout,
     addTab: () => 0, closeTab: () => {}, alert: message => { throw Error(message); },
     requestAnimationFrame(callback) { const id = ++nextFrame; frames.set(id, callback); return id; },
     cancelAnimationFrame(id) { frames.delete(id); }
@@ -77,7 +83,7 @@ function fixture() {
   context.window = context;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../aquarium/aquarium.js"), "utf8"), context);
   context.apps[0]({ model: "8", resX: 320, resY: 180 });
-  return { register: () => register.call(button), handlers, controls, bridge, frames, uniforms, feeds,
+  return { register: () => register.call(button), handlers, controls, bridge, frames, uniforms, feeds, added,
     touch: (...args) => panelTouch(...args),
     destroyed: () => destroyed };
 }
@@ -89,6 +95,17 @@ test("starts, maps a touch, resets rotation, stops and closes", async () => {
   assert.ok(f.handlers.start, "aquarium finishes loading");
   await f.handlers.start();
   assert.equal(f.bridge.started, true);
+  f.controls.fish.val("guppy");
+  await f.handlers.add.call({ dataset: { kind: "fish" } });
+  assert.deepEqual(f.added[0], ["fish", "guppy"]);
+  assert.equal(f.controls.status.value, "已添加。");
+  f.controls.plant.val("full");
+  await f.handlers.add.call({ dataset: { kind: "plant" } });
+  assert.equal(f.controls.status.value, "缸内没有合适的空位。");
+  f.controls.stone.val("broken");
+  await f.handlers.add.call({ dataset: { kind: "stone" } });
+  assert.match(f.controls.status.value, /load failed/);
+  assert.equal(f.controls.close.disabled, false);
   f.touch(10, 20, true);
   assert.equal(f.feeds.length, 1);
   f.touch(12, 22, true);
@@ -113,11 +130,14 @@ test("starts, maps a touch, resets rotation, stops and closes", async () => {
 
 test("feeding falls back to the projected water surface", async () => {
   const points = [];
+  const additions = [];
   let marker;
   const renderer = { autoClear: true, render() {} };
   const tank = {
     ready: Promise.resolve(), resize() {}, frameFront() {}, setLightingHour() {},
     renderer,
+    addFish(type) { additions.push(["fish", type]); return true; },
+    addDecor(kind, type) { additions.push([kind, type]); return true; },
     feedAt(point) {
       points.push([point.x, point.y]);
       return Math.abs(point.y - 0.8) < 1e-8 ? 5 : 0;
@@ -127,7 +147,7 @@ test("feeding falls back to the projected water surface", async () => {
   const context = {
     document: { getElementById: () => canvas },
     addEventListener() {},
-    aquariumAssets: { ready: Promise.resolve() },
+    aquariumAssets: { ready: Promise.resolve(), async ensure(kind, type) { additions.push(["ensure", kind, type]); } },
     loadAquariumFishSkin: async () => {},
     createAquariumScene: () => tank,
     THREE: {
@@ -159,6 +179,11 @@ test("feeding falls back to the projected water surface", async () => {
   assert.deepEqual(marker.pos, [-1, 0, 0]);
   assert.equal(context.aquariumBridge.feed(-1, 0.5), 0);
   assert.equal(context.aquariumBridge.feed(NaN, 0.5), 0);
+  assert.equal(await context.aquariumBridge.add("fish", "guppy"), true);
+  assert.deepEqual(additions.slice(-2), [["ensure", "fish", "guppy"], ["fish", "guppy"]]);
+  assert.equal(await context.aquariumBridge.add("stone", "original"), true);
+  assert.deepEqual(additions.slice(-2), [["ensure", "stone", "original"], ["stone", "original"]]);
+  await assert.rejects(context.aquariumBridge.add("invalid", "original"), /Unknown item category/);
 });
 
 test("fish detects distant food, approaches and eats it", () => {

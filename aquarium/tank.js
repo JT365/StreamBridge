@@ -89,6 +89,11 @@
     start,
     stop,
     feed,
+    async add(kind, type) {
+      if (!["fish", "plant", "stone"].includes(kind)) throw new Error("Unknown item category.");
+      await aquariumAssets.ensure(kind, type);
+      return kind === "fish" ? tank.addFish(type) : tank.addDecor(kind, type);
+    },
     get qualityMode() { return tank.quality.mode; },
     quality: mode => tank.quality.setMode(mode),
     lighting: hour => tank.setLightingHour(hour),

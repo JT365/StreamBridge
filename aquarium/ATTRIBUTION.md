@@ -12,6 +12,7 @@ are recorded in `assets/fish/SOURCES.md` and `assets/plants/SOURCES.md` and in
 the [upstream asset documentation](https://github.com/Jason-YCX/cyber-eco-fish-tank/tree/7998887250fa8c5ed80982d4f0d13f5357acc0b0/assets).
 Those assets retain their respective licenses.
 
-This version removes the default Tripo stone and does not include its original,
-weathered, compact, or embedded models. It omits the other upstream stone and
-room models as well.
+The optional stone is adapted from [Boulder 01 by Rico Cilliers](https://polyhaven.com/a/boulder_01),
+licensed under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+The upstream default Tripo stone and its derivatives, and the room models, are
+not included.

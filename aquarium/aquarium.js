@@ -16,7 +16,7 @@
     let touchDown = false;
 
     try {
-      $(workshop).html(await $.get("aquarium/aquarium.html"));
+      $(workshop).html(await $.get("aquarium/aquarium.html?v=items-1"));
       const $tab = $(workshop);
       const $start = $tab.find(".aquarium-start");
       const $stop = $tab.find(".aquarium-stop");
@@ -60,7 +60,7 @@
           clearTimeout(timeout);
           reject(new Error("Could not load the aquarium."));
         };
-        preview.src = "aquarium/tank.html?v=feeding-1";
+        preview.src = "aquarium/tank.html?v=items-1";
       });
 
       function draw() {
@@ -98,6 +98,7 @@
         $start.prop("disabled", value || running);
         $stop.prop("disabled", value || !running);
         $close.prop("disabled", value);
+        $tab.find(".aquarium-add").prop("disabled", value);
       }
 
       async function stop() {
@@ -176,6 +177,21 @@
       $tab.find(".aquarium-quality").val(bridge.qualityMode)
         .on("change", function () { bridge.quality(this.value); });
       $tab.find(".aquarium-time").on("input", function () { bridge.lighting(Number(this.value)); });
+      $tab.find(".aquarium-add").on("click", async function () {
+        const kind = this.dataset.kind;
+        const type = $tab.find(".aquarium-" + kind).val();
+        busy(true);
+        status("正在添加…");
+        try {
+          const added = await bridge.add(kind, type);
+          status(added ? "已添加。" : "缸内没有合适的空位。");
+        } catch (error) {
+          status("添加失败：" + error.message);
+          console.error("Could not add aquarium item:", error);
+        } finally {
+          busy(false);
+        }
+      });
       busy(false);
       status("Aquarium ready. Press Start to send it to the panel.");
     } catch (error) {

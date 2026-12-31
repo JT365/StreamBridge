@@ -3,7 +3,7 @@
     <iframe class="aquarium-preview" title="Aquarium preview" style="display:block;width:100%;border:0"></iframe>
   </div>
   <div class="form-fw">
-    <div class="form-oper">
+    <div class="form-oper" style="flex-wrap:wrap;gap:8px;">
       <div class="form-loop">
         <button class="aquarium-start btn btn-primary" type="button" disabled>Start</button>
         <button class="aquarium-stop btn btn-primary" type="button" disabled>Stop</button>
@@ -21,6 +21,34 @@
         <label>Time
           <input class="aquarium-time" type="range" min="0" max="23" value="12">
         </label>
+      </div>
+      <div class="form-loop" style="max-width:none;flex-basis:100%;flex-wrap:wrap;gap:8px;align-items:center;">
+        <label>鱼
+          <select class="aquarium-fish">
+            <option value="cardinal">宝莲灯</option>
+            <option value="guppy">孔雀鱼</option>
+            <option value="pandaCory">熊猫鼠鱼</option>
+            <option value="otocinclus">小精灵鱼</option>
+          </select>
+        </label>
+        <button class="aquarium-add btn btn-primary" data-kind="fish" type="button">添加鱼</button>
+        <label>水草
+          <select class="aquarium-plant">
+            <option value="monteCarlo">趴地矮珍珠</option>
+            <option value="bladderwort">挖耳草</option>
+            <option value="hornwort">金鱼藻</option>
+            <option value="tigerVallisneria">虎纹苦草</option>
+            <option value="redRootFloater">红根浮萍</option>
+            <option value="original">阔叶水草</option>
+          </select>
+        </label>
+        <button class="aquarium-add btn btn-primary" data-kind="plant" type="button">添加水草</button>
+        <label>石头
+          <select class="aquarium-stone">
+            <option value="original">原景岩石</option>
+          </select>
+        </label>
+        <button class="aquarium-add btn btn-primary" data-kind="stone" type="button">添加石头</button>
       </div>
     </div>
     <p class="aquarium-status" role="status">Loading aquarium…</p>

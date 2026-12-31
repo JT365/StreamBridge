@@ -94,7 +94,15 @@
       ]
     }
   ],
-  "stone": [],
+  "stone": [
+    {
+      "id": "original",
+      "label": "原景岩石",
+      "source": "builtin",
+      "start": [0.31, -0.075],
+      "scripts": ["assets/stone/stone-scan-data.js"]
+    }
+  ],
   "substrate": [
     {
       "id": "original",

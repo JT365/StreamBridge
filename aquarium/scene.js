@@ -539,9 +539,10 @@
       settling = true;
     }
 
-    function addDecor(kind, type) {
+    async function addDecor(kind, type) {
       const item = decor.add(kind, type);
       if (item && kind === 'stone') updateSandObstacle();
+      if (item) await item.ready;
       return Boolean(item);
     }
 
