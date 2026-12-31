@@ -338,7 +338,6 @@ function createFishMotion({ bounds, waterLevel, groundHeight, stone, stones, fis
       for (const pellet of pellets) {
         if (pellet.id === swimmer.pausedPellet && swimmer.feedCooldown > 0) continue;
         const distance = mouthDistance(swimmer, pellet);
-        if (distance > 0.235) continue;
         const claimBias = pellet.id === swimmer.foodId ? 0.035 : 0;
         matches.push({ swimmer, pellet, score: distance - claimBias });
       }
@@ -427,7 +426,7 @@ function createFishMotion({ bounds, waterLevel, groundHeight, stone, stones, fis
       swimmer.foodTime += dt;
       if (canBite(swimmer, pellet) && eat(pellet.id)) {
         pellet = null;
-      } else if (swimmer.foodTime >= 5) {
+      } else if (swimmer.foodTime >= 10) {
         swimmer.pausedPellet = pellet.id;
         swimmer.feedCooldown = 1.2;
         pellet = null;
@@ -469,7 +468,7 @@ function createFishMotion({ bounds, waterLevel, groundHeight, stone, stones, fis
     const clear = openAhead(swimmer, rock, swimmer.yaw, swimmer.pitch, reach);
     swimmer.resting = forage && Math.sin(swimmer.elapsed * 1.27 + swimmer.pulse) > .32;
     const tempo = swimmer.resting ? .09 : 0.93 + 0.18 * Math.sin(swimmer.elapsed * 2.05 + swimmer.pulse);
-    const speedBoost = pellet && !aboutToBite ? 1.62 : 1;
+    const speedBoost = pellet && !aboutToBite ? 2.2 : 1;
     const targetSpeed = course.speed * speedBoost * tempo * (0.22 + 0.78 * clear);
     const rate = targetSpeed > swimmer.speed ? 3.0 : 9.0;
     swimmer.speed += (targetSpeed - swimmer.speed) * (1 - Math.exp(-rate * dt));

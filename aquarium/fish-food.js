@@ -12,7 +12,7 @@ function createAquariumFood({ scene, bounds, waterLevel, groundHeight, stone, st
     { x: 0.008, z: 0.010, radius: 0.0026, sink: 0.025, depth: 0.004 },
   ];
   const geometry = new THREE.IcosahedronGeometry(1, 1);
-  const materials = ['#a45130', '#bc7337', '#914c2b'].map((color) => new THREE.MeshStandardMaterial({
+  const materials = ['#f5ba53', '#ffc86a', '#df9240'].map((color) => new THREE.MeshStandardMaterial({
     color, roughness: 0.84,
   }));
   const group = new THREE.Group();
@@ -95,7 +95,7 @@ function createAquariumFood({ scene, bounds, waterLevel, groundHeight, stone, st
       const point = { id: nextId, x: positionX, y: Math.max(support, waterLevel - pellet.depth), z: positionZ };
       nextId += 1;
       const mesh = new THREE.Mesh(geometry, materials[index % materials.length]);
-      mesh.scale.set(pellet.radius, pellet.radius * 0.82, pellet.radius);
+      mesh.scale.set(pellet.radius * 2.5, pellet.radius * 2.05, pellet.radius * 2.5);
       mesh.position.set(point.x, point.y, point.z);
       group.add(mesh);
       active.push(point);

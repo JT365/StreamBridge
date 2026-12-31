@@ -34,7 +34,7 @@
         } else if (!touchDown) {
           touchDown = true;
           const count = bridge.feed((bp.resX - 1 - x) / bp.resX, (bp.resY - 1 - y) / bp.resY);
-          status(count ? "Fish fed." : "Could not feed at this position.");
+          status(count ? "Food added." : "Could not feed at this position.");
         }
       });
       if (!output) throw new Error("Panel initialization failed; check the connection.");
@@ -60,7 +60,7 @@
           clearTimeout(timeout);
           reject(new Error("Could not load the aquarium."));
         };
-        preview.src = "aquarium/tank.html?v=touch-2";
+        preview.src = "aquarium/tank.html?v=feeding-1";
       });
 
       function draw() {

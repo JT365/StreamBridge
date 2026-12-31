@@ -160,3 +160,55 @@ test("feeding falls back to the projected water surface", async () => {
   assert.equal(context.aquariumBridge.feed(-1, 0.5), 0);
   assert.equal(context.aquariumBridge.feed(NaN, 0.5), 0);
 });
+
+test("fish detects distant food, approaches and eats it", () => {
+  class Group {
+    add() {}
+    remove() {}
+  }
+  class Mesh {
+    constructor() {
+      this.scale = { set() {} };
+      this.position = { set() {} };
+    }
+  }
+  const context = {
+    THREE: {
+      IcosahedronGeometry: class {},
+      MeshStandardMaterial: class {},
+      Group, Mesh,
+      MathUtils: { clamp: (value, min, max) => Math.max(min, Math.min(max, value)) }
+    }
+  };
+  for (const [file, name] of [["fish-food", "createAquariumFood"], ["fish-motion", "createFishMotion"]]) {
+    const source = fs.readFileSync(path.join(__dirname, `../aquarium/${file}.js`), "utf8");
+    vm.runInNewContext(`${source}\nglobalThis.${name} = ${name};`, context);
+  }
+  const environment = {
+    bounds: { minX: -0.71, maxX: 0.71, minZ: -0.29, maxZ: 0.29 },
+    waterLevel: 0.588, groundHeight: () => 0.05, stones: () => []
+  };
+  const food = context.createAquariumFood({ ...environment, scene: new Group() });
+  assert.equal(food.drop(0, 0), 5);
+  const motion = context.createFishMotion({
+    ...environment, fishSpecs: [], food: food.points, eat: food.eat
+  });
+  const fish = motion.addFish(
+    { species: "guppy", length: 0.046, height: 0.023, speed: 0.063, seed: 1 },
+    { x: 0.3, y: 0.3, z: 0 }
+  );
+  const initialDistance = Math.hypot(fish.x, fish.y - food.points()[0].y, fish.z);
+  assert.ok(initialDistance > 0.235);
+  motion.update(1 / 60);
+  assert.notEqual(fish.foodId, null);
+  for (let i = 0; i < 2 * 60; i++) {
+    food.update(1 / 60);
+    motion.update(1 / 60);
+  }
+  assert.ok(Math.hypot(fish.x, fish.y - food.points()[0].y, fish.z) < initialDistance);
+  for (let i = 0; i < 13 * 60 && food.points().length === 5; i++) {
+    food.update(1 / 60);
+    motion.update(1 / 60);
+  }
+  assert.ok(food.points().length < 5, "a fish consumes food rather than merely spawning it");
+});
